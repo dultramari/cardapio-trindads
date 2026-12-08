@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Painel do Cardápio · Trindad's Coffee</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#195d44">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=Montserrat:wght@400;500;600&display=swap">
+<style>
+/*
+VOICE: painel do dono da cafeteria; direto, calmo, feito para usar no balcão.
+IDEA: o caderno de balcão da Trindad's: cupons para conferir, cardápio do dia, fotos dos clientes e o que aparece no topo do site.
+COLOUR and TYPE: creme, verde e dourado do site (paleta v10); Cormorant nos títulos, Montserrat no resto. Mesmo desenho do painel da Roda de Sabores.
+LAYOUT: coluna de até 760px; números, abas e conteúdo; funciona no celular do dono.
+*/
+:root{--cream:#F8EFE1;--paper:#FCF8F0;--green:#195D44;--gold:#B8862E;--brown:#765039;--berry:#A3292D;--ink:#2B2619;--muted:#685D4C;--line:rgba(118,80,57,.18);--ok:#2F6B4A;--bad:#9A4A4C;
+  --display:"Cormorant Garamond",Georgia,serif;--body:Montserrat,system-ui,sans-serif;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.5 var(--body);-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 18px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 40px) max(16px,env(safe-area-inset-left,0px))}
+h1,h2,h3{font-family:var(--display);color:var(--green);margin:0;line-height:1.1}
+.muted{color:var(--muted)}
+.btn{min-height:46px;border-radius:12px;border:0;background:var(--green);color:var(--paper);padding:0 18px;font-weight:600;font-size:.92rem}
+.btn.ghost{background:transparent;color:var(--green);border:1px solid var(--line)}
+.btn.gold{background:var(--gold);color:#fff}
+.btn.big{min-height:54px;width:100%;font-size:1rem}
+.btn:disabled{opacity:.5}
+.field{display:flex;flex-direction:column;gap:6px;font-size:.8rem;color:var(--muted)}
+.field input,.field select,.field textarea{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--paper);padding:0 14px;font-size:16px;color:var(--ink)}
+.field textarea{padding:10px 14px;min-height:84px;resize:vertical;line-height:1.45}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:480px){.row2{grid-template-columns:1fr}}
+/* login */
+.login{min-height:80vh;display:grid;place-items:center}
+.login form{width:100%;max-width:380px;background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:28px 22px;display:flex;flex-direction:column;gap:14px}
+.login h1{font-size:2.2rem}
+.err{color:var(--bad);font-size:.85rem;margin:0;min-height:1.2em}
+/* topo */
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
+.top small{font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);font-weight:600}
+.top h1{font-size:2rem}
+.top .live{font-size:.78rem;color:var(--muted);display:flex;align-items:center;gap:6px;margin-top:4px}
+.top .live i{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.top .live a{color:var(--green);font-weight:600}
+.out{background:none;border:1px solid var(--line);border-radius:99px;min-height:38px;padding:0 14px;font-size:.82rem}
+.demo{background:#FFF5DC;border:1px solid #E8D39C;border-radius:12px;padding:10px 14px;font-size:.85rem;margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+@media(max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px;text-align:left}
+button.kpi{cursor:pointer}
+.kpi b{display:block;font-family:var(--display);font-size:2rem;color:var(--green);line-height:1;font-variant-numeric:lining-nums tabular-nums}
+.kpi span{font-size:.75rem;color:var(--muted)}
+.kpi.alert b{color:var(--berry)}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:0 16px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;min-height:40px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--paper);font-size:.85rem;font-weight:500}
+.tabs button[aria-selected="true"]{background:var(--green);color:var(--paper);border-color:var(--green)}
+.tabs button i{font-style:normal;display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:99px;background:var(--berry);color:#fff;font-size:.7rem;font-weight:600;margin-left:6px;padding:0 5px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.card h3{font-size:1.35rem;margin-bottom:4px}
+.card .sub{font-size:.8rem;color:var(--muted);margin:0 0 12px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.tools{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--paper);font-size:.8rem}
+.chips button[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#fff;font-weight:600}
+.search{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--paper);padding:0 14px;font-size:16px;width:100%}
+.pill{font-size:.72rem;padding:4px 9px;border-radius:99px;white-space:nowrap;font-weight:600;display:inline-block}
+.st-ok{background:#E2EFE6;color:var(--ok)}.st-no{background:#F4E4E2;color:var(--bad)}.st-wait{background:#EFEADF;color:var(--brown)}.st-gold{background:#F6ECD6;color:#8A6A2E}
+.mini{min-height:38px;border-radius:10px;border:1px solid var(--line);background:var(--paper);padding:0 12px;font-size:.8rem;font-weight:600;color:var(--green)}
+.mini.on{background:var(--berry);border-color:var(--berry);color:#fff}
+.mini.danger{color:var(--bad)}
+.empty{text-align:center;padding:30px 10px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--green);color:var(--paper);padding:10px 16px;border-radius:10px;font-size:.88rem;z-index:20;max-width:90vw}
+/* cupons */
+.check{display:flex;gap:8px}
+.check input{flex:1;min-height:52px;border-radius:12px;border:1px solid var(--line);background:#fff;padding:0 14px;font:600 20px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
+.res{margin-top:12px;border-radius:14px;padding:14px;display:grid;grid-template-columns:88px minmax(0,1fr);gap:14px;align-items:center}
+.res.ok{background:#E9F3EC;border:1px solid #BFDCC9}.res.used{background:#F6ECD6;border:1px solid #E7D3A6}.res.no{background:#F4E4E2;border:1px solid #E5C3BF;grid-template-columns:1fr}
+.res img{width:88px;height:88px;object-fit:cover;border-radius:10px;background:#E9E1D2}
+.res .noimg{width:88px;height:88px;border-radius:10px;background:#E9E1D2;display:grid;place-items:center;font-size:.7rem;color:var(--muted);text-align:center;padding:6px}
+.res b.code{font:700 1.1rem/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;display:block}
+.res .act{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.res .act .btn{flex:1}
+.cl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line)}
+.cl:first-child{border-top:0}
+.cl code{font:600 .95rem ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:var(--ink)}
+.cl small{display:block;color:var(--muted);font-size:.74rem}
+.cl .r{display:flex;align-items:center;gap:8px;flex:none}
+/* cardápio */
+.it{background:var(--paper);border:1px solid var(--line);border-radius:14px;margin-bottom:8px;overflow:hidden}
+.it.esg{border-color:#E5C3BF}
+.it.hid{opacity:.62}
+.ih{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 14px}
+.ih>button{background:none;border:0;padding:0;text-align:left;display:flex;flex-direction:column;gap:3px}
+.ih .nm{font-weight:600;line-height:1.3}
+.ih .mt{font-size:.78rem;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ih .r{display:flex;align-items:center;gap:8px}
+.price{font:600 1.05rem var(--display);color:var(--green);white-space:nowrap;font-variant-numeric:lining-nums tabular-nums}
+.ed{padding:2px 14px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.ed .acts{display:flex;gap:8px;flex-wrap:wrap}
+.ed .acts .btn{flex:1}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.sw:first-child{border-top:0}
+.sw b{display:block;font-weight:600;font-size:.92rem}
+.sw small{display:block;color:var(--muted);font-size:.76rem}
+.switch{flex:none;width:52px;height:30px;border-radius:99px;border:0;background:#D9CFBD;position:relative;transition:background .2s}
+.switch::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.switch[aria-checked="true"]{background:var(--green)}
+.switch[aria-checked="true"]::after{transform:translateX(22px)}
+.switch.red[aria-checked="true"]{background:var(--berry)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.bar .btn{flex:1}
+.ph{display:flex;align-items:center;gap:12px}
+.ph img{width:72px;height:72px;border-radius:10px;object-fit:cover;background:#E9E1D2}
+.ph label{flex:1}
+.ph input[type=file]{font-size:.8rem}
+/* fotos */
+.fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:620px){.fg{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.fc{background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.fc img{width:100%;aspect-ratio:1;object-fit:cover;background:#E9E1D2;display:block}
+.fc .fi{padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.fc p{margin:0;font-size:.8rem;line-height:1.4;overflow-wrap:anywhere}
+.fc small{color:var(--muted);font-size:.72rem}
+.fc .fa{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.fc .fa button{flex:1}
+/* destaque */
+.prev{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center;background:var(--green);color:var(--paper);border-radius:14px;padding:12px;margin-bottom:12px}
+.prev img{width:110px;height:92px;object-fit:cover;border-radius:10px 0 0 0;background:#2b6f56}
+.prev small{color:#E2BD72;font-size:.64rem;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+.prev b{display:block;font:500 1.6rem/1.05 var(--display);color:#FBF3E4}
+.prev b em{color:#E2BD72}
+.prev p{margin:4px 0 0;font-size:.76rem;color:#EADFCA;line-height:1.4}
+.prev.off{opacity:.45}
+.gnote{display:flex;align-items:baseline;gap:10px}
+.gnote b{font:600 2.6rem/1 var(--display);color:var(--green)}
+.gnote span{color:#C9973E;letter-spacing:2px}
+*{font-variant-numeric:lining-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="login" id="vLogin" hidden>
+    <form id="loginForm" novalidate>
+      <small style="font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);font-weight:600">Trindad's Coffee</small>
+      <h1>Painel do<br>Cardápio</h1>
+      <p class="muted" style="margin:0;font-size:.9rem">Entre com o e-mail e a senha do dono (os mesmos do painel da Roda de Sabores).</p>
+      <label class="field" for="lEmail">E-mail<input id="lEmail" type="email" autocomplete="username" required></label>
+      <label class="field" for="lPass">Senha<input id="lPass" type="password" autocomplete="current-password" required></label>
+      <p class="err" id="lErr" role="alert"></p>
+      <button class="btn" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <section id="vApp" hidden>
+    <header class="top">
+      <div><small>Trindad's Coffee</small><h1>Painel do Cardápio</h1><span class="live"><i></i><span id="liveTxt">Atualiza sozinho</span> · <a href="./" target="_blank" rel="noopener">ver o site ↗</a></span></div>
+      <button class="out" id="logout" type="button">Sair</button>
+    </header>
+    <div class="demo" id="demoNote" hidden>Modo demonstração: dados de exemplo, nada é salvo de verdade. Com o Firebase ligado, aparecem os cupons, fotos e mudanças reais.</div>
+    <div class="kpis" id="kpis"></div>
+    <nav class="tabs" role="tablist" id="tabs"></nav>
+    <main id="body"></main>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="module">
+{
+/* ===== Constantes ===== */
+const CATS = {cafes:'Cafés', padaria:'Padaria', doces:'Doces e gelados', bebidas:'Bebidas', brunch:'Brunch'};
+const GOOGLE_PERFIL = 'https://www.google.com/maps/search/?api=1&query=Trindad%E2%80%99s+Coffee&query_place_id=ChIJ3RxudwD3zpQRgkQfMxx0dVM';
+// Valores que o site mostra hoje (usados enquanto o dono não salvar nada no painel)
+const CFG_PADRAO = {
+  novidade: {ativo:true, etiqueta:'Novidade do cardápio de Natal', titulo:'Fatia', destaque:'Dourada',
+    descricao:'Fatias de pão douradas, com chantilly, calda de chocolate e frutas vermelhas.',
+    extra:'Também com bola de sorvete', selo:'Novo', seloSub:'no Natal', foto:''},
+  google: {nota:'4,9', total:53},
+  natal: true,
+  cupom: {ativo:true}
+};
+const TABS = [['cupons','Cupons'],['cardapio','Cardápio'],['fotos','Fotos'],['destaque','Destaque e avisos']];
+
+/* ===== Utilidades ===== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ms = x => !x ? 0 : typeof x === 'number' ? x : x.toMillis ? x.toMillis() : x.seconds ? x.seconds * 1000 : 0;
+const fmt = t => { if (!t) return ''; const d = new Date(t); return d.toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit'}) + ' às ' + d.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}); };
+const fmtDia = t => t ? new Date(t).toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit', year:'numeric'}) : '';
+let tt; function toast(m){ const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 2600); }
+function normCode(s){ const c = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!c) return ''; return 'TRD-' + (c.startsWith('TRD') ? c.slice(3) : c); }
+function normPreco(s){
+  const t = String(s || '').replace(/[^\d,.]/g, '').trim(); if (!t) return '';
+  let n = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t; n = Number(n);
+  return isFinite(n) && n > 0 ? n.toFixed(2).replace('.', ',') : null;
+}
+async function comprimir(file, max = 1200, q = .78, limite = 600000){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    let lado = max, qual = q, out = '';
+    for (let k = 0; k < 6; k++){
+      const r = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * r); c.height = Math.round(img.naturalHeight * r);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      out = c.toDataURL('image/jpeg', qual);
+      if (out.length <= limite) return out;
+      lado = Math.round(lado * .82); qual = Math.max(.55, qual - .06);
+    }
+    return out;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* ===== Estado ===== */
+let BASE = [], OV = {}, CUPONS = [], FOTOS = [], CFG = null, api = null;
+let tab = 'cupons', cat = 'cafes', q = '', fCup = 'abertos', fFoto = 'pendente', aberto = null, novoAberto = false, conferido = null, rascunho = null;
+
+/* ===== Dados derivados ===== */
+function cfg(){ const c = CFG || {}; return { novidade:{...CFG_PADRAO.novidade, ...(c.novidade || {})}, google:{...CFG_PADRAO.google, ...(c.google || {})}, natal: c.natal ?? CFG_PADRAO.natal, cupom:{...CFG_PADRAO.cupom, ...(c.cupom || {})} }; }
+function itens(){
+  const base = BASE.map(b => { const o = OV[b.id] || {};
+    return { id:b.id, base:b, novo:false, cat:b.category, nome:o.nome ?? b.name, preco:o.preco ?? b.price, desc:o.desc ?? b.desc, detalhe:o.detalhe ?? b.detail,
+      esgotado:!!o.esgotado, oculto:!!o.oculto, editado:!!(o.nome || o.preco || o.desc != null || o.detalhe), temOv:!!OV[b.id], foto:o.foto || '' }; });
+  const novos = Object.entries(OV).filter(([, o]) => o.novo).map(([id, o]) => ({ id, base:null, novo:true, cat:o.categoria || 'doces', nome:o.nome || 'Prato sem nome', preco:o.preco || '', desc:o.desc || '', detalhe:o.detalhe || '', esgotado:!!o.esgotado, oculto:!!o.oculto, editado:false, temOv:true, foto:o.foto || '', criadoEm:ms(o.criadoEm) }));
+  return [...novos.sort((a, b) => b.criadoEm - a.criadoEm), ...base];
+}
+const abertos = () => CUPONS.filter(c => !c.usado);
+const pendentes = () => FOTOS.filter(f => f.status === 'pendente');
+
+/* ===== Render geral ===== */
+function render(){
+  const its = itens(), esg = its.filter(i => i.esgotado).length;
+  $('#kpis').innerHTML = `
+    <button class="kpi" data-go="cupons"><b>${abertos().length}</b><span>cupons em aberto</span></button>
+    <button class="kpi" data-go="cupons"><b>${CUPONS.filter(c => c.usado).length}</b><span>cupons já usados</span></button>
+    <button class="kpi ${pendentes().length ? 'alert' : ''}" data-go="fotos"><b>${pendentes().length}</b><span>fotos aguardando</span></button>
+    <button class="kpi ${esg ? 'alert' : ''}" data-go="cardapio" data-filtro="esgotados"><b>${esg}</b><span>itens esgotados</span></button>`;
+  $('#tabs').innerHTML = TABS.map(([k, t]) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${t}${k === 'fotos' && pendentes().length ? `<i>${pendentes().length}</i>` : ''}</button>`).join('');
+  const b = $('#body');
+  if (tab === 'cupons') b.innerHTML = vCupons();
+  else if (tab === 'cardapio') b.innerHTML = vCardapio(its);
+  else if (tab === 'fotos') b.innerHTML = vFotos();
+  else b.innerHTML = vDestaque();
+}
+
+/* ===== Aba: Cupons ===== */
+function vCupons(){
+  const c = cfg();
+  const lista = fCup === 'abertos' ? abertos() : fCup === 'usados' ? CUPONS.filter(x => x.usado) : CUPONS;
+  return `
+  <div class="card">
+    <h3>Conferir cupom</h3>
+    <p class="sub">Digite o código que o cliente mostrar no celular (ex.: TRD-7K4QX2). O cupom dá ${10}% no pedido e vale uma vez.</p>
+    <form class="check" id="fConf" autocomplete="off"><input id="cod" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="TRD-" value="${esc(conferido?.codigo || '')}" aria-label="Código do cupom"><button class="btn" type="submit">Conferir</button></form>
+    <div id="res">${vResultado()}</div>
+    ${c.cupom.ativo ? '' : '<p class="sub" style="margin:12px 0 0;color:var(--bad)">O cupom está desligado no site (aba Destaque e avisos): ninguém recebe cupom novo, mas os já emitidos continuam valendo.</p>'}
+  </div>
+  <div class="card">
+    <h3>Cupons emitidos</h3>
+    <p class="sub">Cada foto enviada pela galeria do site gera um código único.</p>
+    <div class="chips" style="margin-bottom:8px">
+      <button data-fcup="abertos" aria-pressed="${fCup === 'abertos'}">Em aberto (${abertos().length})</button>
+      <button data-fcup="usados" aria-pressed="${fCup === 'usados'}">Usados (${CUPONS.filter(x => x.usado).length})</button>
+      <button data-fcup="todos" aria-pressed="${fCup === 'todos'}">Todos</button>
+    </div>
+    ${lista.length ? lista.slice(0, 150).map(x => `
+      <div class="cl"><span><code>${esc(x.codigo)}</code><small>Gerado em ${fmt(ms(x.criadoEm))}${x.usado ? ' · usado em ' + fmt(ms(x.usadoEm)) : ''}</small></span>
+      <span class="r">${x.usado ? '<span class="pill st-wait">Usado</span>' : '<span class="pill st-ok">Em aberto</span>'}<button class="mini" data-ver="${esc(x.codigo)}">Ver</button></span></div>`).join('')
+      : '<div class="empty">Nenhum cupom aqui ainda.</div>'}
+  </div>`;
+}
+function vResultado(){
+  if (!conferido) return '';
+  if (conferido.carregando) return '<p class="sub" style="margin:12px 0 0">Procurando…</p>';
+  if (conferido.naoExiste) return `<div class="res no"><span><b>Cupom não encontrado</b><span class="muted" style="font-size:.85rem">Confira as letras com o cliente. Os códigos não usam I, L, O, 0 nem 1.</span></span></div>`;
+  const x = conferido.cupom, foto = conferido.foto;
+  const img = foto?.img ? `<img src="${esc(foto.img)}" alt="Foto enviada com o cupom">` : `<span class="noimg">${foto === null ? 'Foto apagada' : 'Carregando foto'}</span>`;
+  if (x.usado) return `<div class="res used">${img}<span><b class="code">${esc(x.codigo)}</b><span class="pill st-wait">Já usado em ${esc(fmt(ms(x.usadoEm)))}</span><br><small class="muted">Gerado em ${fmt(ms(x.criadoEm))}</small></span>
+    <div class="act"><button class="btn ghost" data-desfazer="${esc(x.codigo)}">Desfazer a baixa</button></div></div>`;
+  return `<div class="res ok">${img}<span><b class="code">${esc(x.codigo)}</b><span class="pill st-ok">Válido · ${esc(x.percentual || 10)}% de desconto</span><br><small class="muted">Gerado em ${fmt(ms(x.criadoEm))}${foto?.legenda ? ' · “' + esc(foto.legenda.slice(0, 80)) + '”' : ''}</small></span>
+    <div class="act"><button class="btn gold big" data-baixa="${esc(x.codigo)}">Dar baixa: usar o desconto agora</button></div></div>`;
+}
+async function conferir(code){
+  code = normCode(code); if (!code){ toast('Digite o código do cupom.'); return; }
+  conferido = {codigo:code, carregando:true}; render();
+  try {
+    let cup = CUPONS.find(c => c.codigo === code) || await api.getCupom(code);
+    if (!cup){ conferido = {codigo:code, naoExiste:true}; render(); return; }
+    conferido = {codigo:code, cupom:cup, foto:undefined}; render();
+    const f = cup.fotoId ? await api.getFoto(cup.fotoId) : null;
+    if (conferido?.codigo === code){ conferido.foto = f; render(); }
+  } catch(e){ console.error(e); conferido = null; render(); toast('Não foi possível conferir agora. Veja a internet.'); }
+}
+async function baixa(code, usado){
+  try { await api.useCupom(code, usado);
+    if (conferido?.codigo === code){ conferido.cupom = {...conferido.cupom, usado, usadoEm: usado ? Date.now() : null}; }
+    render(); toast(usado ? 'Baixa feita. Desconto liberado neste pedido.' : 'Baixa desfeita: o cupom voltou a valer.');
+  } catch(e){ console.error(e); toast('Não deu para salvar. Tente de novo.'); }
+}
+
+/* ===== Aba: Cardápio ===== */
+function vCardapio(its){
+  const busca = q.trim().toLowerCase();
+  const nEsg = its.filter(i => i.esgotado).length, nNovo = its.filter(i => i.novo).length, nOc = its.filter(i => i.oculto).length;
+  let lista = busca ? its.filter(i => (i.nome + ' ' + i.desc).toLowerCase().includes(busca))
+    : cat === 'esgotados' ? its.filter(i => i.esgotado) : cat === 'novos' ? its.filter(i => i.novo) : cat === 'ocultos' ? its.filter(i => i.oculto) : its.filter(i => i.cat === cat);
+  return `
+  <div class="tools">
+    <input class="search" id="q" type="search" placeholder="Buscar no cardápio (ex.: croissant, latte)" value="${esc(q)}" aria-label="Buscar item">
+    <div class="chips">${Object.entries(CATS).map(([k, t]) => `<button data-cat="${k}" aria-pressed="${!busca && cat === k}">${t} (${its.filter(i => i.cat === k).length})</button>`).join('')}
+      ${nNovo ? `<button data-cat="novos" aria-pressed="${!busca && cat === 'novos'}">Novos (${nNovo})</button>` : ''}
+      ${nEsg ? `<button data-cat="esgotados" aria-pressed="${!busca && cat === 'esgotados'}">Esgotados (${nEsg})</button>` : ''}
+      ${nOc ? `<button data-cat="ocultos" aria-pressed="${!busca && cat === 'ocultos'}">Escondidos (${nOc})</button>` : ''}</div>
+  </div>
+  <div class="bar"><button class="btn ghost" id="bNovo">+ Novo prato</button>${nEsg ? `<button class="btn ghost" id="bLimpa">Voltar todos os esgotados</button>` : ''}</div>
+  ${novoAberto ? vNovo() : ''}
+  ${lista.length ? lista.map(vItem).join('') : '<div class="empty">Nenhum item aqui.</div>'}`;
+}
+function vItem(i){
+  const tags = [i.novo && '<span class="pill st-gold">Novo</span>', i.esgotado && '<span class="pill st-no">Esgotado hoje</span>', i.oculto && '<span class="pill st-wait">Escondido</span>', i.editado && '<span class="pill st-wait">Editado</span>'].filter(Boolean).join('');
+  const ab = aberto === i.id;
+  return `<div class="it ${i.esgotado ? 'esg' : ''} ${i.oculto ? 'hid' : ''}" id="it-${esc(i.id)}">
+    <div class="ih"><button data-abre="${esc(i.id)}" aria-expanded="${ab}"><span class="nm">${esc(i.nome)}</span><span class="mt">${esc(CATS[i.cat] || i.cat)}${tags ? ' ' + tags : ''}</span></button>
+      <span class="r"><span class="price">${i.preco ? 'R$ ' + esc(i.preco) : '—'}</span><button class="mini ${i.esgotado ? 'on' : ''}" data-esg="${esc(i.id)}" aria-pressed="${i.esgotado}">${i.esgotado ? 'Esgotado' : 'Tem'}</button></span></div>
+    ${ab ? vEditor(i) : ''}</div>`;
+}
+function vEditor(i){
+  return `<form class="ed" data-form="${esc(i.id)}">
+    <div class="row2"><label class="field">Preço (R$)<input name="preco" inputmode="decimal" value="${esc(i.preco)}" placeholder="0,00"></label>
+      ${i.novo ? `<label class="field">Categoria<select name="categoria">${Object.entries(CATS).map(([k, t]) => `<option value="${k}" ${k === i.cat ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}</div>
+    <label class="field">Nome<input name="nome" value="${esc(i.nome)}" maxlength="80"></label>
+    <label class="field">Descrição curta (aparece na lista)<input name="desc" value="${esc(i.desc)}" maxlength="140"></label>
+    <label class="field">Detalhe (aparece ao abrir o item)<textarea name="detalhe" maxlength="400">${esc(i.detalhe)}</textarea></label>
+    ${i.novo ? `<div class="ph">${i.foto ? `<img src="${esc(i.foto)}" alt="">` : ''}<label class="field">Foto do prato (opcional)<input name="foto" type="file" accept="image/*"></label></div>` : ''}
+    <div><div class="sw"><span><b>Esgotado hoje</b><small>O item continua no cardápio, com o aviso “Esgotado hoje”.</small></span><button type="button" class="switch red" role="switch" name="esgotado" aria-checked="${i.esgotado}" aria-label="Esgotado hoje"></button></div>
+      <div class="sw"><span><b>Esconder do cardápio</b><small>Some do site até você mostrar de novo.</small></span><button type="button" class="switch" role="switch" name="oculto" aria-checked="${i.oculto}" aria-label="Esconder do cardápio"></button></div></div>
+    <div class="acts"><button class="btn" type="submit">Salvar</button>
+      ${i.novo ? `<button class="btn ghost" type="button" data-apaga="${esc(i.id)}" style="color:var(--bad)">Excluir prato</button>` : i.temOv ? `<button class="btn ghost" type="button" data-orig="${esc(i.id)}">Voltar ao original</button>` : ''}</div>
+    ${i.base && (i.base.price !== i.preco || i.base.name !== i.nome) ? `<small class="muted">Original: ${esc(i.base.name)} · R$ ${esc(i.base.price)}</small>` : ''}
+  </form>`;
+}
+function vNovo(){
+  return `<form class="card stack" id="fNovo"><h3>Novo prato</h3><p class="sub" style="margin:0">Aparece no topo da categoria escolhida, com a etiqueta “Novidade”.</p>
+    <div class="row2"><label class="field">Categoria<select name="categoria">${Object.entries(CATS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+      <label class="field">Preço (R$)<input name="preco" inputmode="decimal" placeholder="0,00" required></label></div>
+    <label class="field">Nome<input name="nome" maxlength="80" required></label>
+    <label class="field">Descrição curta<input name="desc" maxlength="140"></label>
+    <label class="field">Detalhe<textarea name="detalhe" maxlength="400"></textarea></label>
+    <label class="field">Foto do prato (opcional)<input name="foto" type="file" accept="image/*"></label>
+    <div class="bar" style="margin:0"><button class="btn" type="submit">Adicionar ao cardápio</button><button class="btn ghost" type="button" id="bCancNovo">Cancelar</button></div></form>`;
+}
+async function salvarItem(form){
+  const id = form.dataset.form, i = itens().find(x => x.id === id); if (!i) return;
+  const fd = new FormData(form), preco = normPreco(fd.get('preco'));
+  if (preco === null){ toast('Preço inválido. Use, por exemplo, 12,90.'); return; }
+  const sw = n => form.querySelector(`[name="${n}"]`).getAttribute('aria-checked') === 'true';
+  const nome = String(fd.get('nome') || '').trim(), desc = String(fd.get('desc') || '').trim(), detalhe = String(fd.get('detalhe') || '').trim();
+  const btn = form.querySelector('[type=submit]'); btn.disabled = true;
+  try {
+    if (i.novo){
+      const d = {...OV[id], categoria: fd.get('categoria') || i.cat, preco: preco || '', nome: nome || i.nome, desc, detalhe, esgotado: sw('esgotado'), oculto: sw('oculto')};
+      const f = form.querySelector('[name=foto]')?.files?.[0]; if (f) d.foto = await comprimir(f, 900, .76, 280000);
+      delete d.atualizadoEm; await api.setItem(id, d);
+    } else {
+      const b = i.base, d = {};
+      if (preco && preco !== b.price) d.preco = preco;
+      if (nome && nome !== b.name) d.nome = nome;
+      if (desc !== (b.desc || '')) d.desc = desc;
+      if (detalhe !== (b.detail || '')) d.detalhe = detalhe;
+      if (sw('esgotado')) d.esgotado = true;
+      if (sw('oculto')) d.oculto = true;
+      if (Object.keys(d).length) await api.setItem(id, d); else await api.delItem(id);
+    }
+    aberto = null; toast('Salvo. O site já mostra a mudança.'); render();
+  } catch(e){ console.error(e); btn.disabled = false; toast('Não deu para salvar. Tente de novo.'); }
+}
+async function alternarEsgotado(id){
+  const i = itens().find(x => x.id === id); if (!i) return;
+  const o = {...(OV[id] || {})}; delete o.atualizadoEm;
+  if (i.esgotado) delete o.esgotado; else o.esgotado = true;
+  try { if (!i.novo && !Object.keys(o).length) await api.delItem(id); else await api.setItem(id, o);
+    toast(i.esgotado ? `${i.nome}: voltou a ter.` : `${i.nome}: marcado como esgotado hoje.`);
+  } catch(e){ console.error(e); toast('Não deu para salvar. Tente de novo.'); }
+}
+
+/* ===== Aba: Fotos ===== */
+function vFotos(){
+  const n = s => FOTOS.filter(f => f.status === s).length;
+  const lista = FOTOS.filter(f => f.status === fFoto);
+  const cupDe = id => CUPONS.find(c => c.fotoId === id);
+  return `
+  <div class="card"><h3>Fotos dos clientes</h3><p class="sub" style="margin:0">Quem envia uma foto pela galeria do site ganha o cupom de 10%. A foto só aparece no mural do site depois que você aprovar.</p></div>
+  <div class="chips" style="margin-bottom:12px">
+    <button data-ffoto="pendente" aria-pressed="${fFoto === 'pendente'}">Aguardando (${n('pendente')})</button>
+    <button data-ffoto="aprovada" aria-pressed="${fFoto === 'aprovada'}">No mural (${n('aprovada')})</button>
+    <button data-ffoto="recusada" aria-pressed="${fFoto === 'recusada'}">Recusadas (${n('recusada')})</button>
+  </div>
+  ${lista.length ? `<div class="fg">${lista.map(f => { const c = cupDe(f.id); return `
+    <div class="fc"><img src="${esc(f.img)}" alt="Foto enviada por cliente" loading="lazy">
+      <div class="fi">${f.legenda ? `<p>“${esc(f.legenda)}”</p>` : ''}<small>Enviada em ${fmt(ms(f.criadoEm))}${c ? ' · cupom ' + esc(c.codigo) + (c.usado ? ' (usado)' : '') : ''}</small>
+        <div class="fa">${f.status !== 'aprovada' ? `<button class="mini" data-foto="${esc(f.id)}" data-st="aprovada">Aprovar</button>` : `<button class="mini" data-foto="${esc(f.id)}" data-st="pendente">Tirar do mural</button>`}
+          ${f.status === 'pendente' ? `<button class="mini" data-foto="${esc(f.id)}" data-st="recusada">Recusar</button>` : ''}
+          <button class="mini danger" data-delfoto="${esc(f.id)}">Apagar</button></div></div></div>`; }).join('')}</div>`
+    : `<div class="empty">${fFoto === 'pendente' ? 'Nenhuma foto esperando aprovação.' : 'Nenhuma foto aqui.'}</div>`}`;
+}
+async function mudarFoto(id, st){
+  const f = FOTOS.find(x => x.id === id); if (!f) return;
+  try { await api.setFoto(f, st); toast(st === 'aprovada' ? 'Foto aprovada: já está no mural do site.' : st === 'recusada' ? 'Foto recusada.' : 'Foto saiu do mural.'); }
+  catch(e){ console.error(e); toast('Não deu para salvar. Tente de novo.'); }
+}
+
+/* ===== Aba: Destaque e avisos ===== */
+function vDestaque(){
+  const c = cfg(), n = rascunho || c.novidade;
+  const foto = n.foto || './fotos/fatia-dourada.jpg';
+  return `
+  <form class="card stack" id="fDest">
+    <div><h3>Novidade no topo do site</h3><p class="sub" style="margin:0">É o primeiro bloco que o cliente vê ao abrir o cardápio.</p></div>
+    <div class="prev ${n.ativo ? '' : 'off'}" id="prev"><img src="${esc(foto)}" alt=""><span><small>✦ ${esc(n.etiqueta)}</small><b>${esc(n.titulo)} <em>${esc(n.destaque)}</em></b><p>${esc(n.descricao)}</p></span></div>
+    <div class="sw" style="border:0;padding-top:0"><span><b>Mostrar a novidade no site</b><small>Desligado, o bloco some e o site abre direto na apresentação da casa.</small></span><button type="button" class="switch" role="switch" name="ativo" aria-checked="${!!n.ativo}" aria-label="Mostrar a novidade no site"></button></div>
+    <label class="field">Etiqueta (linha pequena acima do nome)<input name="etiqueta" value="${esc(n.etiqueta)}" maxlength="50"></label>
+    <div class="row2"><label class="field">Nome do prato<input name="titulo" value="${esc(n.titulo)}" maxlength="40"></label>
+      <label class="field">Parte em dourado (itálico)<input name="destaque" value="${esc(n.destaque)}" maxlength="40"></label></div>
+    <label class="field">Descrição<textarea name="descricao" maxlength="200">${esc(n.descricao)}</textarea></label>
+    <label class="field">Destaque extra (opcional, ex.: “Também com bola de sorvete”)<input name="extra" value="${esc(n.extra)}" maxlength="60"></label>
+    <div class="row2"><label class="field">Selo da foto<input name="selo" value="${esc(n.selo)}" maxlength="12"></label>
+      <label class="field">Selo, linha de baixo<input name="seloSub" value="${esc(n.seloSub)}" maxlength="16"></label></div>
+    <div class="ph"><img src="${esc(foto)}" alt="" id="fotoPrev"><label class="field">Trocar a foto (opcional)<input name="foto" type="file" accept="image/*" id="fotoIn"></label></div>
+    <button class="btn" type="submit">Salvar a novidade</button>
+  </form>
+  <form class="card stack" id="fGoogle">
+    <div><h3>Nota do Google</h3><p class="sub" style="margin:0">Aparece no topo e no convite para avaliar. Copie do perfil da Trindad's no Google quando mudar.</p></div>
+    <div class="gnote"><b>${esc(c.google.nota)}</b><span>★★★★★</span><small class="muted">${esc(c.google.total)} avaliações</small></div>
+    <div class="row2"><label class="field">Nota<input name="nota" inputmode="decimal" value="${esc(c.google.nota)}" maxlength="3"></label>
+      <label class="field">Número de avaliações<input name="total" inputmode="numeric" value="${esc(c.google.total)}" maxlength="5"></label></div>
+    <div class="bar" style="margin:0"><button class="btn" type="submit">Salvar a nota</button><a class="btn ghost" style="display:grid;place-items:center;text-decoration:none" href="${GOOGLE_PERFIL}" target="_blank" rel="noopener">Ver no Google ↗</a></div>
+  </form>
+  <div class="card">
+    <h3>Avisos do site</h3>
+    <div class="sw"><span><b>Tema de Natal</b><small>Faixa “Natal na Trindad's”, estrelas e enfeites dourados.</small></span><button type="button" class="switch" role="switch" data-cfg="natal" aria-checked="${!!c.natal}" aria-label="Tema de Natal"></button></div>
+    <div class="sw"><span><b>Cupom de 10% por foto</b><small>Desligado, o site para de oferecer cupom novo. Os já emitidos continuam valendo.</small></span><button type="button" class="switch" role="switch" data-cfg="cupom" aria-checked="${!!c.cupom.ativo}" aria-label="Cupom de 10% por foto"></button></div>
+  </div>`;
+}
+function lerRascunho(form){
+  const fd = new FormData(form), c = cfg().novidade;
+  return { ...c, ...(rascunho || {}), ativo: form.querySelector('[name=ativo]').getAttribute('aria-checked') === 'true',
+    etiqueta: String(fd.get('etiqueta') || '').trim(), titulo: String(fd.get('titulo') || '').trim(), destaque: String(fd.get('destaque') || '').trim(),
+    descricao: String(fd.get('descricao') || '').trim(), extra: String(fd.get('extra') || '').trim(), selo: String(fd.get('selo') || '').trim(), seloSub: String(fd.get('seloSub') || '').trim() };
+}
+function atualizarPrevia(form){
+  const n = lerRascunho(form), p = $('#prev'); if (!p) return;
+  p.classList.toggle('off', !n.ativo);
+  p.querySelector('small').textContent = '✦ ' + n.etiqueta;
+  p.querySelector('b').innerHTML = esc(n.titulo) + ' <em>' + esc(n.destaque) + '</em>';
+  p.querySelector('p').textContent = n.descricao;
+}
+
+/* ===== Eventos ===== */
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button,a'); if (!t) return;
+  if (t.dataset.tab){ tab = t.dataset.tab; aberto = null; render(); return; }
+  if (t.dataset.go){ tab = t.dataset.go; if (t.dataset.filtro){ cat = t.dataset.filtro; q = ''; } render(); return; }
+  if (t.dataset.fcup){ fCup = t.dataset.fcup; render(); return; }
+  if (t.dataset.ver){ $('#cod') && ($('#cod').value = t.dataset.ver); conferir(t.dataset.ver); window.scrollTo({top:0, behavior:'smooth'}); return; }
+  if (t.dataset.baixa){ baixa(t.dataset.baixa, true); return; }
+  if (t.dataset.desfazer){ if (confirm('Desfazer a baixa? O cupom volta a valer.')) baixa(t.dataset.desfazer, false); return; }
+  if (t.dataset.cat){ cat = t.dataset.cat; q = ''; aberto = null; render(); return; }
+  if (t.dataset.abre){ aberto = aberto === t.dataset.abre ? null : t.dataset.abre; render(); if (aberto) document.getElementById('it-' + aberto)?.scrollIntoView({block:'nearest'}); return; }
+  if (t.dataset.esg){ alternarEsgotado(t.dataset.esg); return; }
+  if (t.id === 'bNovo'){ novoAberto = !novoAberto; render(); return; }
+  if (t.id === 'bCancNovo'){ novoAberto = false; render(); return; }
+  if (t.id === 'bLimpa'){ if (!confirm('Marcar todos os itens esgotados como disponíveis de novo?')) return;
+    try { for (const i of itens().filter(x => x.esgotado)){ const o = {...OV[i.id]}; delete o.esgotado; delete o.atualizadoEm; if (!i.novo && !Object.keys(o).length) await api.delItem(i.id); else await api.setItem(i.id, o); } toast('Pronto: nada mais aparece como esgotado.'); }
+    catch(err){ console.error(err); toast('Não deu para salvar tudo. Tente de novo.'); } return; }
+  if (t.dataset.orig){ if (!confirm('Voltar este item ao original do cardápio?')) return; try { await api.delItem(t.dataset.orig); aberto = null; toast('Item voltou ao original.'); } catch(err){ toast('Não deu para salvar.'); } return; }
+  if (t.dataset.apaga){ if (!confirm('Excluir este prato do cardápio?')) return; try { await api.delItem(t.dataset.apaga); aberto = null; toast('Prato excluído.'); } catch(err){ toast('Não deu para excluir.'); } return; }
+  if (t.dataset.ffoto){ fFoto = t.dataset.ffoto; render(); return; }
+  if (t.dataset.foto){ mudarFoto(t.dataset.foto, t.dataset.st); return; }
+  if (t.dataset.delfoto){ if (!confirm('Apagar esta foto de vez? O cupom dela continua valendo.')) return; try { await api.delFoto(t.dataset.delfoto); toast('Foto apagada.'); } catch(err){ toast('Não deu para apagar.'); } return; }
+  if (t.dataset.cfg){ const on = t.getAttribute('aria-checked') !== 'true';
+    try { await api.saveCfg(t.dataset.cfg === 'natal' ? {natal:on} : {cupom:{ativo:on}}); toast(t.dataset.cfg === 'natal' ? (on ? 'Tema de Natal ligado.' : 'Tema de Natal desligado.') : (on ? 'Cupom ligado no site.' : 'Cupom desligado no site.')); }
+    catch(err){ console.error(err); toast('Não deu para salvar.'); } return; }
+  if (t.getAttribute('role') === 'switch' && t.closest('form')){ t.setAttribute('aria-checked', String(t.getAttribute('aria-checked') !== 'true')); if (t.closest('#fDest')) atualizarPrevia(t.closest('form')); return; }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'q'){ q = e.target.value; const pos = e.target.selectionStart; render(); const i = $('#q'); i.focus(); i.setSelectionRange(pos, pos); return; }
+  if (e.target.closest('#fDest') && e.target.type !== 'file') atualizarPrevia(e.target.closest('form'));
+});
+document.addEventListener('change', async e => {
+  if (e.target.id === 'fotoIn' && e.target.files[0]){
+    const form = e.target.closest('form');
+    try { const foto = await comprimir(e.target.files[0], 1400, .8, 520000); rascunho = {...lerRascunho(form), foto};
+      $('#fotoPrev').src = foto; $('#prev img').src = foto; toast('Foto pronta. Toque em “Salvar a novidade”.'); }
+    catch(err){ toast('Não consegui abrir essa foto. Tente outra.'); }
+  }
+});
+document.addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target;
+  if (f.id === 'loginForm'){ $('#lErr').textContent = '';
+    try { await api.login($('#lEmail').value.trim(), $('#lPass').value); }
+    catch(err){ $('#lErr').textContent = 'E-mail ou senha não conferem.'; } return; }
+  if (f.id === 'fConf'){ conferir($('#cod').value); return; }
+  if (f.dataset.form){ salvarItem(f); return; }
+  if (f.id === 'fNovo'){
+    const fd = new FormData(f), preco = normPreco(fd.get('preco')), nome = String(fd.get('nome') || '').trim();
+    if (!nome || !preco){ toast('Preencha o nome e o preço.'); return; }
+    const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+    try { const d = {novo:true, categoria:fd.get('categoria'), nome, preco, desc:String(fd.get('desc') || '').trim(), detalhe:String(fd.get('detalhe') || '').trim()};
+      const ft = fd.get('foto'); if (ft && ft.size) d.foto = await comprimir(ft, 900, .76, 280000);
+      await api.addItem(d); novoAberto = false; cat = d.categoria; q = ''; toast('Prato adicionado. Já aparece no site.'); render();
+    } catch(err){ console.error(err); btn.disabled = false; toast('Não deu para adicionar. Tente de novo.'); }
+    return; }
+  if (f.id === 'fDest'){
+    const n = lerRascunho(f); if (!n.titulo){ toast('Escreva o nome do prato.'); return; }
+    const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+    try { await api.saveCfg({novidade:n}); rascunho = null; toast('Novidade salva. O site já mostra.'); render(); }
+    catch(err){ console.error(err); btn.disabled = false; toast('Não deu para salvar. A foto pode ser grande demais.'); }
+    return; }
+  if (f.id === 'fGoogle'){
+    const fd = new FormData(f), nota = String(fd.get('nota') || '').trim().replace('.', ','), total = parseInt(String(fd.get('total') || '').replace(/\D/g, ''), 10);
+    if (!/^[1-5](,\d)?$/.test(nota) || !(total >= 0)){ toast('Confira a nota (ex.: 4,9) e o número de avaliações.'); return; }
+    try { await api.saveCfg({google:{nota, total}}); toast('Nota do Google atualizada no site.'); } catch(err){ toast('Não deu para salvar.'); }
+  }
+});
+$('#logout').addEventListener('click', () => api.logout());
+
+/* ===== Telas ===== */
+function showLogin(){ $('#vLogin').hidden = false; $('#vApp').hidden = true; }
+function showApp(){ $('#vLogin').hidden = true; $('#vApp').hidden = false; render(); }
+
+/* ===== Backend: Firebase ou demonstração ===== */
+async function boot(){
+  try { BASE = (await (await fetch('./cardapio-base.json', {cache:'no-cache'})).json()).itens; } catch(e){ BASE = []; }
+  let cfgFb = null;
+  try { cfgFb = (await import('./firebase-config.js')).FIREBASE_CONFIG; } catch(e){}
+  const demo = new URLSearchParams(location.search).has('demo') || !cfgFb || String(cfgFb.apiKey || '').startsWith('COLE');
+  if (demo) return startDemo();
+  const V = '10.12.2';
+  try {
+    const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+    const A = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+    const F = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+    const app = initializeApp(cfgFb), auth = A.getAuth(app), db = F.getFirestore(app);
+    const now = () => F.serverTimestamp();
+    let unsub = [];
+    api = {
+      login: (e, p) => A.signInWithEmailAndPassword(auth, e, p),
+      logout: () => A.signOut(auth),
+      getCupom: async c => { const s = await F.getDoc(F.doc(db, 'cupons', c)); return s.exists() ? {id:s.id, ...s.data()} : null; },
+      getFoto: async id => { const s = await F.getDoc(F.doc(db, 'fotos', id)); return s.exists() ? {id:s.id, ...s.data()} : null; },
+      useCupom: (c, usado) => F.updateDoc(F.doc(db, 'cupons', c), {usado, usadoEm: usado ? now() : null}),
+      setItem: (id, d) => F.setDoc(F.doc(db, 'cardapio', id), {...d, atualizadoEm: now()}),
+      delItem: id => F.deleteDoc(F.doc(db, 'cardapio', id)),
+      addItem: d => F.addDoc(F.collection(db, 'cardapio'), {...d, criadoEm: now(), atualizadoEm: now()}),
+      setFoto: async (f, st) => {
+        await F.updateDoc(F.doc(db, 'fotos', f.id), {status: st, revisadaEm: now()});
+        if (st === 'aprovada') await F.setDoc(F.doc(db, 'mural', f.id), {img: f.img, legenda: f.legenda || '', em: now()});
+        else await F.deleteDoc(F.doc(db, 'mural', f.id));
+      },
+      delFoto: async id => { await F.deleteDoc(F.doc(db, 'mural', id)); await F.deleteDoc(F.doc(db, 'fotos', id)); },
+      saveCfg: d => F.setDoc(F.doc(db, 'config', 'cardapio'), {...d, atualizadoEm: now()}, {merge: true})
+    };
+    A.onAuthStateChanged(auth, u => {
+      unsub.forEach(f => f()); unsub = [];
+      if (!u || u.isAnonymous){ showLogin(); return; }
+      showApp();
+      const semPermissao = err => { console.error(err); $('#body').innerHTML = `<div class="card empty">Sem permissão para ver os dados. Confira se este e-mail está nas regras do Firestore e se as regras novas foram publicadas.<br><small>${esc(err.code)}</small></div>`; };
+      unsub.push(F.onSnapshot(F.collection(db, 'cardapio'), s => { OV = {}; s.docs.forEach(d => OV[d.id] = d.data()); render(); }, semPermissao));
+      unsub.push(F.onSnapshot(F.query(F.collection(db, 'cupons'), F.orderBy('criadoEm', 'desc'), F.limit(400)), s => { CUPONS = s.docs.map(d => ({id:d.id, ...d.data()})); render(); }, semPermissao));
+      unsub.push(F.onSnapshot(F.query(F.collection(db, 'fotos'), F.orderBy('criadoEm', 'desc'), F.limit(80)), s => { FOTOS = s.docs.map(d => ({id:d.id, ...d.data()})); render(); }, semPermissao));
+      unsub.push(F.onSnapshot(F.doc(db, 'config', 'cardapio'), s => { CFG = s.exists() ? s.data() : null; if (tab !== 'destaque' || !rascunho) render(); }, () => {}));
+    });
+  } catch (e){
+    console.error(e); document.body.innerHTML = '<p style="padding:24px">Não foi possível carregar o Firebase. Confira a internet e o arquivo firebase-config.js.</p>';
+  }
+}
+
+/* ===== Demonstração (painel.html?demo) ===== */
+function startDemo(){
+  $('#demoNote').hidden = false; $('#liveTxt').textContent = 'Dados de exemplo';
+  const agora = Date.now(), h = 3600e3;
+  const pix = (a, b) => { const c = document.createElement('canvas'); c.width = c.height = 240; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 240, 240); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, 240, 240); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(120, 128, 54, 0, 7); g.fill(); g.fillStyle = '#6b4a2f'; g.beginPath(); g.arc(120, 128, 40, 0, 7); g.fill(); return c.toDataURL('image/jpeg', .8); };
+  FOTOS = [
+    {id:'f1', img:pix('#c9a36b', '#6d4b2e'), legenda:'Uma pausa, um café e uma boa história. #MomentosAMesa', status:'pendente', criadoEm: agora - 2 * h},
+    {id:'f2', img:pix('#d8b58a', '#8a5a3b'), legenda:'Melhor cappuccino da ZN!', status:'pendente', criadoEm: agora - 5 * h},
+    {id:'f3', img:pix('#a9c2a1', '#2f5f49'), legenda:'Café da tarde com a minha mãe', status:'aprovada', criadoEm: agora - 30 * h},
+    {id:'f4', img:pix('#e2c9a6', '#a3292d'), legenda:'', status:'aprovada', criadoEm: agora - 52 * h}
+  ];
+  CUPONS = [
+    {id:'TRD-7K4QX2', codigo:'TRD-7K4QX2', fotoId:'f1', percentual:10, usado:false, criadoEm: agora - 2 * h},
+    {id:'TRD-M3PZ8R', codigo:'TRD-M3PZ8R', fotoId:'f2', percentual:10, usado:false, criadoEm: agora - 5 * h},
+    {id:'TRD-H2WQ9C', codigo:'TRD-H2WQ9C', fotoId:'f3', percentual:10, usado:true, criadoEm: agora - 30 * h, usadoEm: agora - 6 * h},
+    {id:'TRD-B8NX4T', codigo:'TRD-B8NX4T', fotoId:'f4', percentual:10, usado:false, criadoEm: agora - 52 * h}
+  ];
+  OV = {'43': {esgotado:true}, '2': {preco:'13,90'}};
+  let seq = 1;
+  api = {
+    login: async () => {}, logout: async () => { location.href = location.pathname; },
+    getCupom: async c => CUPONS.find(x => x.codigo === c) || null,
+    getFoto: async id => FOTOS.find(x => x.id === id) || null,
+    useCupom: async (c, usado) => { const x = CUPONS.find(y => y.codigo === c); if (x){ x.usado = usado; x.usadoEm = usado ? Date.now() : null; } render(); },
+    setItem: async (id, d) => { OV[id] = {...d}; render(); },
+    delItem: async id => { delete OV[id]; render(); },
+    addItem: async d => { OV['novo' + seq++] = {...d, criadoEm: Date.now()}; render(); },
+    setFoto: async (f, st) => { f.status = st; render(); },
+    delFoto: async id => { FOTOS = FOTOS.filter(x => x.id !== id); render(); },
+    saveCfg: async d => { CFG = {...(CFG || {}), ...d, novidade:{...(CFG?.novidade || {}), ...(d.novidade || {})}, google:{...(CFG?.google || {}), ...(d.google || {})}, cupom:{...(CFG?.cupom || {}), ...(d.cupom || {})}}; render(); }
+  };
+  showApp();
+}
+
+boot();
+}
+</script>
+</body>
+</html>

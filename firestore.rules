@@ -1,0 +1,103 @@
+rules_version = '2';
+// Regras do Firestore do projeto roda-trindads, que atende os DOIS sites da Trindad's:
+//   - Roda de Sabores (roda.trindads.com.br)
+//   - Cardápio (trindads.com.br) e o painel do dono (trindads.com.br/painel.html)
+// Cole este arquivo INTEIRO em Firebase > Firestore Database > Regras e clique em Publicar.
+// (Ele já contém as regras da Roda; não apague a parte de cima.)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // E-mails que podem abrir os painéis (o dono da Trindad's e você).
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email in ['comercial@trindadscoffee.br', 'd.ultramari.b@gmail.com'];
+    }
+
+    // ================= Roda de Sabores =================
+
+    // Cada participação usa o WhatsApp (só números) como identificador:
+    // o mesmo número não consegue participar duas vezes.
+    match /participantes/{fone} {
+      allow create: if request.auth != null
+        && fone.matches('^[0-9]{10,11}$')
+        && request.resource.data.fone == fone
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() <= 80
+        && request.resource.data.respostas is list
+        && request.resource.data.respostas.size() == 6;
+
+      // O cliente só lê a própria participação; o dono lê todas.
+      allow get: if isOwner()
+        || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow list: if isOwner();
+
+      // O cliente só pode registrar a xícara escolhida e o prêmio da roleta.
+      allow update: if isOwner()
+        || (request.auth != null && resource.data.uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['xicara', 'acertou', 'etapa', 'premio', 'voucher']));
+
+      allow delete: if isOwner();
+    }
+
+    // Gabarito da degustação (config/gabarito) e configurações do cardápio (config/cardapio):
+    // os sites leem, só o dono altera.
+    match /config/{id} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+
+    // Histórico de sorteios: só o dono.
+    match /sorteios/{id} {
+      allow read, write: if isOwner();
+    }
+
+    // ================= Cardápio =================
+
+    // Mudanças do dono no cardápio (preço, textos, esgotado, escondido, pratos novos):
+    // o site lê, só o dono altera.
+    match /cardapio/{id} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+
+    // Fotos enviadas pelos clientes na galeria. Chegam como "pendente";
+    // só o dono vê, aprova, recusa ou apaga.
+    match /fotos/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'img', 'legenda', 'status', 'criadoEm'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pendente'
+        && request.resource.data.img is string
+        && request.resource.data.img.size() < 400000
+        && request.resource.data.legenda is string
+        && request.resource.data.legenda.size() <= 300
+        && request.resource.data.criadoEm == request.time;
+      allow read, update, delete: if isOwner();
+    }
+
+    // Mural do site: cópia das fotos aprovadas. Todos veem, só o dono mexe.
+    match /mural/{id} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+
+    // Cupons de 10%: um código único por foto enviada (TRD-XXXXXX).
+    // O cliente só consegue criar o cupom ligado à foto que ele mesmo enviou;
+    // só o dono confere e dá baixa.
+    match /cupons/{codigo} {
+      allow create: if request.auth != null
+        && codigo.matches('^TRD-[A-Z0-9]{6}$')
+        && request.resource.data.keys().hasOnly(['codigo', 'uid', 'fotoId', 'percentual', 'usado', 'criadoEm'])
+        && request.resource.data.codigo == codigo
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.percentual == 10
+        && request.resource.data.usado == false
+        && request.resource.data.criadoEm == request.time
+        && request.resource.data.fotoId is string
+        && get(/databases/$(database)/documents/fotos/$(request.resource.data.fotoId)).data.uid == request.auth.uid;
+      allow read, update, delete: if isOwner();
+    }
+  }
+}
