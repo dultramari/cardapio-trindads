@@ -134,44 +134,49 @@ function gerarCodigo(){
 const assinatura = f => [f.name, f.size, f.lastModified].join('|');
 function lerCupom(){ try { return JSON.parse(localStorage.getItem(CUPOM_SALVO) || 'null'); } catch (e) { return null; } }
 function statusEnvio(txt){
-  const form = document.getElementById('share-form'); if (!form) return;
-  let p = form.querySelector('.cupom-status');
-  if (!p){ p = document.createElement('p'); p.className = 'cupom-status'; p.setAttribute('role', 'status'); form.appendChild(p); }
-  p.textContent = txt; p.hidden = !txt;
+  const p = document.getElementById('share-status'); if (p) p.textContent = txt;
 }
 function ligarEnvio(db, F, auth, A){
   const form = document.getElementById('share-form'), input = document.getElementById('moment-photo');
   if (!form || !input) return;
+  const botao = form.querySelector('[type=submit]'), rotulo = botao ? botao.innerHTML : '';
   let enviando = false;
   form.addEventListener('submit', () => {
     const file = input.files && input.files[0];
-    if (!file || !cupomAtivo || enviando) return;
+    if (!file || enviando) return;
     const salvo = lerCupom();
-    if (salvo && salvo.arquivo === assinatura(file)){ window.trindadsCupom && window.trindadsCupom.mostrar(salvo); return; }
+    if (salvo && salvo.arquivo === assinatura(file)){
+      window.trindadsCupom && window.trindadsCupom.mostrar(salvo);
+      statusEnvio('Essa foto já foi enviada. Seu cupom está logo abaixo.'); return;
+    }
     enviar(file, (document.getElementById('moment-caption') || {}).value || '');
   });
+  window.trindadsEnvioPronto = true;
   async function enviar(file, legenda){
-    enviando = true; statusEnvio('Enviando sua foto para o mural…');
+    enviando = true; if (botao){ botao.disabled = true; botao.textContent = 'Enviando sua foto…'; }
+    statusEnvio('Enviando sua foto para o mural…');
     try {
       if (!auth.currentUser) await A.signInAnonymously(auth);
       const uid = auth.currentUser.uid;
       const img = await comprimir(file);
       const ref = F.doc(F.collection(db, 'fotos'));
-      await F.setDoc(ref, {uid, img, legenda:String(legenda).slice(0, 300), status:'pendente', criadoEm:F.serverTimestamp()});
-      let codigo = null, erro = null;
-      for (let k = 0; k < 4 && !codigo; k++){
-        const c = gerarCodigo();
-        try { await F.setDoc(F.doc(db, 'cupons', c), {codigo:c, uid, fotoId:ref.id, percentual:10, usado:false, criadoEm:F.serverTimestamp()}); codigo = c; }
-        catch (e){ erro = e; }
+      await F.setDoc(ref, {uid, img, legenda:String(legenda).trim().slice(0, 300), status:'pendente', criadoEm:F.serverTimestamp()});
+      if (cupomAtivo){
+        let codigo = null, erro = null;
+        for (let k = 0; k < 4 && !codigo; k++){
+          const c = gerarCodigo();
+          try { await F.setDoc(F.doc(db, 'cupons', c), {codigo:c, uid, fotoId:ref.id, percentual:10, usado:false, criadoEm:F.serverTimestamp()}); codigo = c; }
+          catch (e){ erro = e; }
+        }
+        if (!codigo) throw erro;
+        const dados = {codigo, data:hoje(), arquivo:assinatura(file)};
+        try { localStorage.setItem(CUPOM_SALVO, JSON.stringify(dados)); } catch (e) {}
+        window.trindadsCupom && window.trindadsCupom.mostrar(dados);
       }
-      if (!codigo) throw erro;
-      const dados = {codigo, data:hoje(), arquivo:assinatura(file)};
-      try { localStorage.setItem(CUPOM_SALVO, JSON.stringify(dados)); } catch (e) {}
-      window.trindadsCupom && window.trindadsCupom.mostrar(dados);
       statusEnvio('Foto enviada! Ela aparece no mural assim que a casa aprovar.');
     } catch (e){
       console.error(e); statusEnvio('Não foi possível enviar sua foto agora. Confira a internet e tente de novo.');
-    } finally { enviando = false; }
+    } finally { enviando = false; if (botao){ botao.disabled = false; botao.innerHTML = rotulo; } }
   }
 }
 
