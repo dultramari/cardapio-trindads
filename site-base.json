@@ -1,0 +1,89 @@
+{
+ "sobre": "Textos originais do site (index.html), usados pelo painel na aba Site para mostrar e restaurar o texto original. Gerado a partir do index.html; refazer se o texto do index.html mudar.",
+ "textos": {
+  "inicio": {
+   "eyebrow": "CAFÉ · ENCONTROS · CASA VERDE, SP",
+   "titulo": "A história do\nnosso café\ncomeça na\n",
+   "destaque": "sua xícara.",
+   "texto": "Um convite para desacelerar.\nEscolha um café, encontre seu cantinho\ne aproveite o momento."
+  },
+  "destaques": {
+   "eyebrow": "DESTAQUES DA CASA",
+   "titulo": "Um toque",
+   "destaque": "só nosso.",
+   "texto": "Um espaço para descobrir os produtos exclusivos do Trindad’s. Conheça as especialidades e descubra novos sabores em nosso cardápio."
+  },
+  "vitrine": {
+   "eyebrow": "VITRINE · FOTOS DA CASA",
+   "titulo": "Antes de escolher,",
+   "destaque": "dê uma olhada.",
+   "texto": "Pratos, doces e bebidas como chegam à sua mesa. Deslize, se encante e toque em Ver no cardápio para ver preço e detalhes."
+  },
+  "cardapio": {
+   "eyebrow": "Explore os produtos e preços por categoria. Toque em “Ver mais · informações” para conhecer os detalhes. Os itens com foto mostram como chegam à mesa; demais fotos em breve.",
+   "titulo": "Nosso",
+   "destaque": "cardápio.",
+   "texto": "Explore as opções do café, com preços e descrições organizados por categoria. Toque em Ver mais · informações para consultar os detalhes e, quando houver, a foto do produto."
+  },
+  "experiencia": {
+   "eyebrow": "SINTA-SE À VONTADE",
+   "titulo": "Tem lugares que\npedem",
+   "destaque": "mais um café.",
+   "texto": "O verde, a madeira, a luz. Cada detalhe compõe o cenário para uma boa conversa — ou um momento só seu.\n\nEntre, escolha uma mesa e deixe a pausa fazer parte do seu dia."
+  },
+  "nossa-historia": {
+   "eyebrow": "NOSSA HISTÓRIA",
+   "titulo": "A história do nosso café",
+   "destaque": "começa com você.",
+   "historia": "O Trindad’s Coffee nasceu de um desejo muito especial: compartilhar aquilo que sempre fez parte de nós, o prazer de receber, servir, estar entre amigos e proporcionar bons momentos às pessoas.\n\nA ideia surgiu enquanto estávamos em uma cafeteria. Olhamos ao redor e pensamos: por que não criar um espaço onde pudéssemos receber pessoas e compartilhar tudo aquilo que tanto amamos?\n\nAlessandro, que já havia vivido uma trajetória como beer influencer, passou por uma transformação em sua vida e encontrou no universo dos cafés especiais uma nova paixão e um novo propósito. Pamela, que sempre teve o empreendedorismo em seu coração, também se apaixonou por esse universo e abraçou esse sonho.\n\nAssim nasceu o desejo de criar uma cafeteria que fosse além de servir uma boa xícara de café: queríamos apresentar às pessoas o mundo dos cafés especiais e mostrar que todos podem conhecer, apreciar e desfrutar dessa experiência.\n\nQuando encontramos o nosso ponto, decidimos dar o primeiro passo. Alugamos o espaço e, quando ele ficou vazio, começamos a dar vida ao que até então existia apenas em nossos corações.\n\nForam aproximadamente um ano de reforma, muitas decisões, noites sem dormir, expectativas, desafios, aprendizados e, acima de tudo, fé.\n\n> Nada foi construído por acaso. Cada etapa foi vivida com Deus no centro, confiando que Ele conduziria nossos passos. Tudo o que somos e tudo o que temos é para a glória de Deus.\n\nHoje, o Trindad’s Coffee é a realização de um sonho construído a dois, com muito trabalho, dedicação e amor pelo que fazemos.\n\nE se existe algo que queremos que você sinta ao entrar aqui é que não está apenas em uma cafeteria, mas em um lugar preparado com carinho para receber você.\n\nE agora queremos convidar você a fazer parte dessa história!\n\nCompartilhe conosco os momentos vividos no Trindad’s Coffee. Registre uma foto daquele café especial com sua família, um encontro com os amigos, um momento a dois ou até mesmo aquela pausa que você decidiu dedicar a si mesmo.\n\nPublique suas fotos e recordações aqui no nosso aplicativo. Queremos que este espaço também seja um álbum de histórias, encontros, sorrisos e memórias construídas por todos que passam por aqui.\n\nAfinal, cada pessoa que nos visita deixa um pouquinho de sua história conosco.\n\nSeja muito bem-vindo ao Trindad’s Coffee.\n\nA história do nosso café começa com você! ☕"
+  },
+  "junto-a-janela": {
+   "eyebrow": "TRINDAD’S · FEITO DE ENCONTROS",
+   "titulo": "Momentos",
+   "destaque": "à mesa.",
+   "texto": "O café é nosso.\nAs histórias são de vocês."
+  },
+  "momentos": {
+   "eyebrow": "PEQUENOS RITUAIS",
+   "titulo": "Um café para cada",
+   "destaque": "momento.",
+   "texto": "Ideias para combinar sabores.\nVocê escolhe o ritmo da pausa."
+  },
+  "seu-cafe": {
+   "eyebrow": "CAFÉ, SEM COMPLICAR",
+   "titulo": "Qual é o seu\n",
+   "destaque": "momento de café?",
+   "texto": "Do café puro ao toque de chocolate: conheça os clássicos e encontre uma sugestão para o seu gosto."
+  },
+  "galeria": {
+   "eyebrow": "POR AQUI",
+   "titulo": "Um convite\npara",
+   "destaque": "ficar.",
+   "texto": "Um olhar para os detalhes\ndo Trindad’s Coffee."
+  },
+  "galeria-roda": {
+   "eyebrow": "RODA DE SABORES",
+   "titulo": "Momentos da",
+   "destaque": "Roda de Sabores.",
+   "texto": "Encontros, degustações e descobertas em volta da roda."
+  },
+  "visita": {
+   "eyebrow": "SUA PAUSA NA CASA VERDE",
+   "titulo": "Nos encontramos\n",
+   "destaque": "para um café?",
+   "texto": "Escolha seu cantinho. O caminho começa aqui."
+  },
+  "duvidas": {
+   "eyebrow": "ANTES DA SUA PAUSA",
+   "titulo": "Bom",
+   "destaque": "saber.",
+   "texto": "Alguns detalhes para aproveitar melhor a sua visita."
+  },
+  "avaliar": {
+   "eyebrow": "SUA OPINIÃO TAMBÉM É NOSSA HISTÓRIA",
+   "titulo": "Gostou da sua",
+   "destaque": "pausa?",
+   "texto": "Conte como foi no Google. Leva menos de um minuto e ajuda mais gente a encontrar o seu cantinho na Casa Verde."
+  }
+ }
+}

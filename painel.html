@@ -142,6 +142,34 @@ button.kpi{cursor:pointer}
 .gnote{display:flex;align-items:baseline;gap:10px}
 .gnote b{font:600 2.6rem/1 var(--display);color:var(--green)}
 .gnote span{color:#C9973E;letter-spacing:2px}
+/* configurações do site */
+.subtabs{margin-bottom:12px}
+.mini{display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+label.mini,label.btn{cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.slot{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:start}
+.slot>img{width:96px;height:120px;object-fit:cover;border-radius:28px 0 0 0;background:#E9E1D2}
+.slot>img.deitada{height:76px;border-radius:20px 0 0 0}
+.slot b{font-weight:600;margin-right:4px}
+.slot small{display:block;color:var(--muted);font-size:.76rem;margin:6px 0 10px;line-height:1.4}
+.slot .fa{display:flex;gap:6px;flex-wrap:wrap}
+.hint{font-size:.76rem;color:var(--muted);margin:0;line-height:1.45}
+.ord{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.ord:first-child{border-top:0}
+.ord .n{font:600 1.15rem var(--display);color:var(--gold);text-align:center}
+.ord .nm b{display:block;font-weight:600;font-size:.9rem;line-height:1.3}
+.ord .nm small{display:block;color:var(--muted);font-size:.72rem}
+.ord .r{display:flex;gap:6px;align-items:center}
+.ord .seta{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--paper);font-size:1rem;color:var(--green);padding:0}
+.ord .seta:disabled{opacity:.3}
+.ord.off .nm b{opacity:.5}
+.fc input{min-height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;padding:0 10px;font-size:16px;width:100%}
+.rg .fc img{aspect-ratio:4/5}
+.chk{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted)}
+.chk input{width:20px;height:20px;accent-color:var(--green)}
+.ih .nm em{color:var(--gold);font-family:var(--display);font-size:1.05em}
+.stp{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.stp img{flex:none;width:72px;height:128px;object-fit:cover;border-radius:10px;background:#E9E1D2}
+.stg{font:600 1.15rem var(--display);color:var(--green);margin:16px 2px 8px}
 *{font-variant-numeric:lining-nums}
 </style>
 </head>
@@ -186,7 +214,7 @@ const CFG_PADRAO = {
   natal: true,
   cupom: {ativo:true}
 };
-const TABS = [['cupons','Cupons'],['cardapio','Cardápio'],['fotos','Fotos'],['destaque','Destaque e avisos']];
+const TABS = [['cupons','Cupons'],['cardapio','Cardápio'],['fotos','Fotos'],['destaque','Destaque e avisos'],['status','Status'],['site','Configurações do site']];
 
 /* ===== Utilidades ===== */
 const $ = s => document.querySelector(s);
@@ -220,6 +248,7 @@ async function comprimir(file, max = 1200, q = .78, limite = 600000){
 
 /* ===== Estado ===== */
 let BASE = [], OV = {}, CUPONS = [], FOTOS = [], CFG = null, api = null;
+let SITE = null, IMGV = {}, SITEMOD = null, SB = null, sub = 'fotos', txtAberto = null, topAberto = null, sujo = false, ocupado = false;
 let tab = 'cupons', cat = 'cafes', q = '', fCup = 'abertos', fFoto = 'pendente', aberto = null, novoAberto = false, conferido = null, rascunho = null;
 
 /* ===== Dados derivados ===== */
@@ -227,7 +256,7 @@ function cfg(){ const c = CFG || {}; return { novidade:{...CFG_PADRAO.novidade, 
 function itens(){
   const base = BASE.map(b => { const o = OV[b.id] || {};
     return { id:b.id, base:b, novo:false, cat:b.category, nome:o.nome ?? b.name, preco:o.preco ?? b.price, desc:o.desc ?? b.desc, detalhe:o.detalhe ?? b.detail,
-      esgotado:!!o.esgotado, oculto:!!o.oculto, editado:!!(o.nome || o.preco || o.desc != null || o.detalhe), temOv:!!OV[b.id], foto:o.foto || '' }; });
+      esgotado:!!o.esgotado, oculto:!!o.oculto, editado:!!(o.nome || o.preco || o.desc != null || o.detalhe || o.foto), temOv:!!OV[b.id], foto:o.foto || '' }; });
   const novos = Object.entries(OV).filter(([, o]) => o.novo).map(([id, o]) => ({ id, base:null, novo:true, cat:o.categoria || 'doces', nome:o.nome || 'Prato sem nome', preco:o.preco || '', desc:o.desc || '', detalhe:o.detalhe || '', esgotado:!!o.esgotado, oculto:!!o.oculto, editado:false, temOv:true, foto:o.foto || '', criadoEm:ms(o.criadoEm) }));
   return [...novos.sort((a, b) => b.criadoEm - a.criadoEm), ...base];
 }
@@ -235,7 +264,8 @@ const abertos = () => CUPONS.filter(c => !c.usado);
 const pendentes = () => FOTOS.filter(f => f.status === 'pendente');
 
 /* ===== Render geral ===== */
-function render(){
+function render(forcar){
+  if ((tab === 'site' || tab === 'status') && sujo && !forcar) return;   // não apaga o que a dona está digitando
   const its = itens(), esg = its.filter(i => i.esgotado).length;
   $('#kpis').innerHTML = `
     <button class="kpi" data-go="cupons"><b>${abertos().length}</b><span>cupons em aberto</span></button>
@@ -247,6 +277,8 @@ function render(){
   if (tab === 'cupons') b.innerHTML = vCupons();
   else if (tab === 'cardapio') b.innerHTML = vCardapio(its);
   else if (tab === 'fotos') b.innerHTML = vFotos();
+  else if (tab === 'site') b.innerHTML = vSite();
+  else if (tab === 'status') b.innerHTML = vStatus();
   else b.innerHTML = vDestaque();
 }
 
@@ -338,7 +370,8 @@ function vEditor(i){
     <label class="field">Nome<input name="nome" value="${esc(i.nome)}" maxlength="80"></label>
     <label class="field">Descrição curta (aparece na lista)<input name="desc" value="${esc(i.desc)}" maxlength="140"></label>
     <label class="field">Detalhe (aparece ao abrir o item)<textarea name="detalhe" maxlength="400">${esc(i.detalhe)}</textarea></label>
-    ${i.novo ? `<div class="ph">${i.foto ? `<img src="${esc(i.foto)}" alt="">` : ''}<label class="field">Foto do prato (opcional)<input name="foto" type="file" accept="image/*"></label></div>` : ''}
+    <div class="ph">${i.foto ? `<img src="${esc(i.foto)}" alt="">` : ''}<label class="field">${i.foto ? 'Trocar a foto do prato' : i.novo ? 'Foto do prato (opcional)' : 'Colocar uma foto da casa (opcional)'}<input name="foto" type="file" accept="image/*"></label></div>
+    ${i.foto ? `<label class="chk"><input type="checkbox" name="semfoto"> ${i.novo ? 'Tirar a foto deste prato' : 'Tirar esta foto e voltar à original'}</label>` : ''}
     <div><div class="sw"><span><b>Esgotado hoje</b><small>O item continua no cardápio, com o aviso “Esgotado hoje”.</small></span><button type="button" class="switch red" role="switch" name="esgotado" aria-checked="${i.esgotado}" aria-label="Esgotado hoje"></button></div>
       <div class="sw"><span><b>Esconder do cardápio</b><small>Some do site até você mostrar de novo.</small></span><button type="button" class="switch" role="switch" name="oculto" aria-checked="${i.oculto}" aria-label="Esconder do cardápio"></button></div></div>
     <div class="acts"><button class="btn" type="submit">Salvar</button>
@@ -367,6 +400,7 @@ async function salvarItem(form){
     if (i.novo){
       const d = {...OV[id], categoria: fd.get('categoria') || i.cat, preco: preco || '', nome: nome || i.nome, desc, detalhe, esgotado: sw('esgotado'), oculto: sw('oculto')};
       const f = form.querySelector('[name=foto]')?.files?.[0]; if (f) d.foto = await comprimir(f, 900, .76, 280000);
+      else if (form.querySelector('[name=semfoto]')?.checked) delete d.foto;
       delete d.atualizadoEm; await api.setItem(id, d);
     } else {
       const b = i.base, d = {};
@@ -376,6 +410,9 @@ async function salvarItem(form){
       if (detalhe !== (b.detail || '')) d.detalhe = detalhe;
       if (sw('esgotado')) d.esgotado = true;
       if (sw('oculto')) d.oculto = true;
+      const f = form.querySelector('[name=foto]')?.files?.[0];
+      if (f) d.foto = await comprimir(f, 900, .76, 280000);
+      else if (OV[id]?.foto && !form.querySelector('[name=semfoto]')?.checked) d.foto = OV[id].foto;
       if (Object.keys(d).length) await api.setItem(id, d); else await api.delItem(id);
     }
     aberto = null; toast('Salvo. O site já mostra a mudança.'); render();
@@ -462,10 +499,333 @@ function atualizarPrevia(form){
   p.querySelector('p').textContent = n.descricao;
 }
 
+/* ===== Aba: Configurações do site ===== */
+const SUBS = [['fotos','Fotos do site'],['roda','Galeria da Roda'],['secoes','Seções'],['topicos','Tópicos novos'],['textos','Textos']];
+const S = () => SITE || {};
+const limpo = o => { const c = JSON.parse(JSON.stringify(o || {})); delete c.atualizadoEm; return c; };
+const normTxt = t => String(t ?? '').replace(/\r/g, '').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).join('\n').replace(/^\n+/, '');
+const imgDe = id => IMGV[id] ? IMGV[id].url : '';
+function dataParaUrl(data){
+  try { const [h, b] = String(data).split(','); const mime = (h.match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
+    const bin = atob(b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([u], {type: mime})); } catch (e) { return data; }
+}
+function atualizarImgs(imgs){
+  for (const [id, d] of Object.entries(imgs)){
+    if (!d || !d.img || (IMGV[id] && IMGV[id].v === d.v)) continue;
+    if (IMGV[id]) URL.revokeObjectURL(IMGV[id].url);
+    IMGV[id] = {v: d.v, url: dataParaUrl(d.img)};
+  }
+  for (const id of Object.keys(IMGV)) if (!imgs[id]){ URL.revokeObjectURL(IMGV[id].url); delete IMGV[id]; }
+}
+async function salvarSite(muda, ok){
+  const s = limpo(S()); muda(s);
+  await api.saveSite(s); sujo = false; if (ok) toast(ok);
+}
+function ordemAtual(){
+  const padrao = SITEMOD.SECOES.filter(x => !x.fixa).map(x => x.id), tops = Object.keys(S().topicos || {}).map(id => 'topico-' + id);
+  const valido = id => padrao.includes(id) || tops.includes(id);
+  const ordem = (Array.isArray(S().ordem) ? S().ordem : []).filter((id, i, a) => valido(id) && a.indexOf(id) === i);
+  padrao.forEach((id, i) => { if (ordem.includes(id)) return; let pos = 0; for (let k = i - 1; k >= 0; k--){ const p = ordem.indexOf(padrao[k]); if (p >= 0){ pos = p + 1; break; } } ordem.splice(pos, 0, id); });
+  tops.forEach(id => { if (!ordem.includes(id)){ const v = ordem.indexOf('visita'); ordem.splice(v < 0 ? ordem.length : v, 0, id); } });
+  return ordem;
+}
+const nomeSecao = id => id.startsWith('topico-') ? ((S().topicos || {})[id.slice(7)] || {}).titulo || 'Tópico novo' : (SITEMOD.SECOES.find(x => x.id === id) || {}).nome || id;
+function normLink(l){
+  l = String(l || '').trim(); if (!l) return '';
+  if (/^(https?:\/\/|mailto:|tel:)/i.test(l) || /^#[\w-]+$/.test(l)) return l;
+  const dig = l.replace(/\D/g, '');
+  if (/^[\d\s()+.-]+$/.test(l) && dig.length >= 10) return 'https://wa.me/' + (dig.length <= 11 ? '55' + dig : dig);
+  if (/^@[\w.]+$/.test(l)) return 'https://instagram.com/' + l.slice(1);
+  if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(l)) return 'https://' + l;
+  return null;
+}
+
+function vSite(){
+  if (!SITEMOD || !SB) return '<div class="card empty">Não deu para carregar as configurações do site. Atualize a página.</div>';
+  const v = sub === 'roda' ? vSiteRoda() : sub === 'secoes' ? vSiteSecoes() : sub === 'topicos' ? vSiteTopicos() : sub === 'textos' ? vSiteTextos() : vSiteFotos();
+  return `<div class="chips subtabs">${SUBS.map(([k, t]) => `<button data-sub="${k}" aria-pressed="${sub === k}">${t}</button>`).join('')}</div>${v}`;
+}
+function vSiteFotos(){
+  const fotos = S().fotos || {}, exemplos = SITEMOD.SLOTS.filter(s => s.exemplo), trocadas = exemplos.filter(s => fotos[s.id]).length;
+  return `
+  <div class="card"><h3>Fotos do site</h3>
+    <p class="sub">Troque as fotos de exemplo pelas fotos de verdade da casa. A foto nova entra no site na hora, e dá para voltar à original quando quiser.</p>
+    <p class="sub" style="margin:0"><b>${trocadas} de ${exemplos.length}</b> fotos de exemplo já trocadas. A foto da novidade fica em <b>Destaque e avisos</b>; as fotos dos pratos, no <b>Cardápio</b>, dentro de cada item.</p></div>
+  ${SITEMOD.SLOTS.map(s => { const f = fotos[s.id], src = f ? imgDe('site-foto-' + s.id) || './fotos/originais/' + s.id + '.jpg' : './fotos/originais/' + s.id + '.jpg';
+    const pill = f ? '<span class="pill st-ok">Foto nova</span>' : s.exemplo ? '<span class="pill st-wait">Foto de exemplo</span>' : '<span class="pill st-ok">Foto da casa</span>';
+    return `<div class="card slot"><img class="${s.formato === 'deitada' ? 'deitada' : ''}" src="${esc(src)}" alt="">
+      <div><b>${esc(s.nome)}</b> ${pill}<small>${esc(s.onde)} Fica melhor uma foto ${esc(s.formato)}.</small>
+        <div class="fa"><label class="mini up">${f ? 'Trocar de novo' : 'Trocar foto'}<input type="file" accept="image/*" data-slot-in="${s.id}" hidden></label>
+          ${f ? `<button class="mini" data-slot-orig="${s.id}">Voltar à original</button>` : ''}</div></div></div>`; }).join('')}`;
+}
+function vSiteRoda(){
+  const r = S().roda || {}, itens = r.itens || [];
+  return `
+  <div class="card stack"><div><h3>Galeria da Roda de Sabores</h3><p class="sub" style="margin:0">Fotos das degustações e dos encontros da Roda. A galeria aparece no site, depois da galeria do espaço, assim que tiver a primeira foto.</p></div>
+    <div><div class="sw"><span><b>Mostrar a galeria no site</b><small>${itens.length ? itens.length + (itens.length > 1 ? ' fotos na galeria.' : ' foto na galeria.') : 'Ainda sem fotos: a galeria só aparece depois da primeira.'}</small></span><button type="button" class="switch" role="switch" data-roda-cfg="ativo" aria-checked="${r.ativo !== false}" aria-label="Mostrar a galeria no site"></button></div>
+      <div class="sw"><span><b>Botão “Fazer a Roda de Sabores”</b><small>Leva para roda.trindads.com.br. Deixe desligado enquanto a Roda estiver pausada.</small></span><button type="button" class="switch" role="switch" data-roda-cfg="botao" aria-checked="${!!r.botao}" aria-label="Botão Fazer a Roda de Sabores"></button></div></div>
+    <label class="btn gold big up">+ Adicionar fotos<input type="file" accept="image/*" multiple id="rodaIn" hidden></label>
+    <p class="hint">Dá para escolher várias fotos de uma vez. O título e o texto da galeria ficam na parte <b>Textos</b>.</p></div>
+  ${itens.length ? `<div class="fg rg">${itens.map((x, i) => `
+    <div class="fc"><img src="${esc(imgDe('site-roda-' + x.id))}" alt="Foto ${i + 1} da galeria da Roda">
+      <div class="fi"><input data-leg="${esc(x.id)}" value="${esc(x.legenda || '')}" maxlength="90" placeholder="Legenda" aria-label="Legenda da foto ${i + 1}">
+        <div class="fa"><button class="mini" data-roda-mover="${esc(x.id)}" data-dir="-1" ${i ? '' : 'disabled'} aria-label="Mover para antes">←</button><button class="mini" data-roda-mover="${esc(x.id)}" data-dir="1" ${i < itens.length - 1 ? '' : 'disabled'} aria-label="Mover para depois">→</button>
+          <button class="mini danger" data-roda-del="${esc(x.id)}">Apagar</button></div></div></div>`).join('')}</div>` : '<div class="empty">Nenhuma foto na galeria ainda.</div>'}`;
+}
+function vSiteSecoes(){
+  const ordem = ordemAtual(), oc = new Set(S().ocultas || []), nov = cfg().novidade, nRoda = ((S().roda || {}).itens || []).length;
+  return `
+  <div class="card"><h3>Seções do site</h3><p class="sub" style="margin:0">Mude a ordem com as setas e esconda o que não quiser mostrar. A novidade e a abertura ficam sempre no topo. Esconder não apaga nada: é só ligar de novo.</p></div>
+  <div class="card">
+    <div class="ord"><span class="n">·</span><span class="nm"><b>Novidade do cardápio</b><small>Sempre no topo. Edite em Destaque e avisos.</small></span><span class="r"><button type="button" class="switch" role="switch" data-cfg="novidade" aria-checked="${!!nov.ativo}" aria-label="Mostrar a novidade"></button></span></div>
+    <div class="ord"><span class="n">·</span><span class="nm"><b>Abertura</b><small>Sempre aparece, logo depois da novidade.</small></span><span class="r"></span></div>
+    ${ordem.map((id, i) => { const off = oc.has(id), top = id.startsWith('topico-');
+      const nota = top ? 'Tópico novo' : id === 'galeria-roda' && !nRoda ? 'Aparece quando tiver fotos' : '';
+      return `<div class="ord ${off ? 'off' : ''}"><span class="n">${i + 1}</span><span class="nm"><b>${esc(nomeSecao(id))}</b>${nota ? `<small>${nota}</small>` : ''}${off ? '<small>Escondida no site</small>' : ''}</span>
+        <span class="r"><button class="seta" data-mover="${esc(id)}" data-dir="-1" ${i ? '' : 'disabled'} aria-label="Subir ${esc(nomeSecao(id))}">↑</button><button class="seta" data-mover="${esc(id)}" data-dir="1" ${i < ordem.length - 1 ? '' : 'disabled'} aria-label="Descer ${esc(nomeSecao(id))}">↓</button>
+        <button type="button" class="switch" role="switch" data-sec-vis="${esc(id)}" aria-checked="${!off}" aria-label="Mostrar ${esc(nomeSecao(id))}"></button></span></div>`; }).join('')}
+  </div>
+  ${(S().ordem || []).length || (S().ocultas || []).length ? '<button class="btn ghost big" id="bOrdemOrig">Voltar à ordem original e mostrar tudo</button>' : ''}`;
+}
+function vTopForm(id){
+  const t = id === 'novo' ? {visual:'claro', lado:'esquerda'} : (S().topicos || {})[id] || {};
+  const foto = t.foto ? imgDe('site-topico-' + id) : '';
+  return `<form class="${id === 'novo' ? 'card ' : 'ed '}stack" id="fTop" data-top="${esc(id)}">
+    ${id === 'novo' ? '<h3>Novo tópico</h3>' : ''}
+    <label class="field">Linha pequena acima do título (opcional)<input name="etiqueta" value="${esc(t.etiqueta)}" maxlength="50" placeholder="Ex.: Novidade · Eventos"></label>
+    <div class="row2"><label class="field">Título<input name="titulo" value="${esc(t.titulo)}" maxlength="70" required placeholder="Ex.: Café da manhã"></label>
+      <label class="field">Parte em dourado (opcional)<input name="destaque" value="${esc(t.destaque)}" maxlength="50" placeholder="Ex.: aos sábados."></label></div>
+    <label class="field">Texto<textarea name="texto" maxlength="1500" rows="5">${esc(t.texto)}</textarea></label>
+    <p class="hint">Para começar outro parágrafo, deixe uma linha em branco.</p>
+    <div class="ph">${foto ? `<img src="${esc(foto)}" alt="">` : ''}<label class="field">${foto ? 'Trocar a foto' : 'Foto (opcional)'}<input name="foto" type="file" accept="image/*"></label></div>
+    ${foto ? '<label class="chk"><input type="checkbox" name="semfoto"> Tirar a foto deste tópico</label>' : ''}
+    <div class="row2"><label class="field">Cor do bloco<select name="visual"><option value="claro" ${t.visual !== 'verde' ? 'selected' : ''}>Claro (creme)</option><option value="verde" ${t.visual === 'verde' ? 'selected' : ''}>Verde</option></select></label>
+      <label class="field">Lado da foto<select name="lado"><option value="esquerda" ${t.lado !== 'direita' ? 'selected' : ''}>Esquerda</option><option value="direita" ${t.lado === 'direita' ? 'selected' : ''}>Direita</option></select></label></div>
+    <div class="row2"><label class="field">Texto do botão (opcional)<input name="botao" value="${esc(t.botao)}" maxlength="40" placeholder="Ex.: Reservar pelo WhatsApp"></label>
+      <label class="field">Link do botão<input name="link" value="${esc(t.link)}" maxlength="300" placeholder="Site, WhatsApp ou @instagram"></label></div>
+    <div class="acts bar" style="margin:0"><button class="btn" type="submit">${id === 'novo' ? 'Criar tópico' : 'Salvar'}</button><button class="btn ghost" type="button" data-top-canc>Cancelar</button></div>
+  </form>`;
+}
+function vSiteTopicos(){
+  const tops = Object.entries(S().topicos || {}).sort((a, b) => (b[1].criadoEm || 0) - (a[1].criadoEm || 0)), oc = new Set(S().ocultas || []);
+  return `
+  <div class="card"><h3>Tópicos novos</h3><p class="sub" style="margin:0">Crie um bloco novo no site: um aviso, um evento, um produto, uma parceria. Ele entra antes de “Como chegar”; mude o lugar na parte Seções.</p></div>
+  ${topAberto === 'novo' ? vTopForm('novo') : '<button class="btn gold big" id="bTopNovo" style="margin-bottom:12px">+ Novo tópico</button>'}
+  ${tops.length ? tops.map(([id, t]) => `<div class="it ${oc.has('topico-' + id) ? 'hid' : ''}">
+      <div class="ih"><button data-top-ed="${esc(id)}" aria-expanded="${topAberto === id}"><span class="nm">${esc(t.titulo)}${t.destaque ? ' <em>' + esc(t.destaque) + '</em>' : ''}</span>
+        <span class="mt">${t.etiqueta ? esc(t.etiqueta) + ' · ' : ''}${t.visual === 'verde' ? 'Bloco verde' : 'Bloco claro'}${t.foto ? ' · com foto' : ''}${oc.has('topico-' + id) ? ' <span class="pill st-wait">Escondido</span>' : ''}</span></button>
+        <span class="r"><button class="mini danger" data-top-del="${esc(id)}">Apagar</button></span></div>
+      ${topAberto === id ? vTopForm(id) : ''}</div>`).join('') : (topAberto === 'novo' ? '' : '<div class="empty">Nenhum tópico novo ainda.</div>')}`;
+}
+function vSiteTextos(){
+  const tx = S().textos || {};
+  const lista = SITEMOD.SECOES.filter(s => SB.textos[s.id]);
+  return `
+  <div class="card"><h3>Textos do site</h3><p class="sub" style="margin:0">Toque numa seção para mudar a linha pequena de cima, o título e o texto. O que você não mudar continua como está.</p></div>
+  ${lista.map(s => { const ab = txtAberto === s.id, ed = !!tx[s.id];
+    return `<div class="it" id="tx-${s.id}"><div class="ih"><button data-txt="${s.id}" aria-expanded="${ab}"><span class="nm">${esc(s.nome)}</span><span class="mt">${ed ? '<span class="pill st-gold">Texto mudado</span>' : 'Texto original'}</span></button><span class="r"><span aria-hidden="true">${ab ? '−' : '+'}</span></span></div>
+      ${ab ? vTxtForm(s) : ''}</div>`; }).join('')}`;
+}
+function vTxtForm(s){
+  const d = SB.textos[s.id], o = {...d, ...((S().textos || {})[s.id] || {})};
+  return `<form class="ed" id="fTxt" data-sec="${s.id}">
+    ${d.eyebrow != null ? `<label class="field">Linha pequena acima do título<input name="eyebrow" value="${esc(o.eyebrow)}" maxlength="200"></label>` : ''}
+    ${d.titulo != null ? `<label class="field">Título<textarea name="titulo" rows="2" maxlength="120">${esc(o.titulo)}</textarea></label>
+      <label class="field">Parte do título em dourado (itálico)<input name="destaque" value="${esc(o.destaque)}" maxlength="80"></label>
+      <p class="hint">Cada linha do título vira uma linha no site.</p>` : ''}
+    ${d.texto != null ? `<label class="field">Texto<textarea name="texto" rows="4" maxlength="1200">${esc(o.texto)}</textarea></label>` : ''}
+    ${d.historia != null ? `<label class="field">Texto da história<textarea name="historia" rows="16" maxlength="12000">${esc(o.historia)}</textarea></label>
+      <p class="hint">Separe os parágrafos com uma linha em branco. Comece um parágrafo com &gt; para destacá-lo em verde. No celular aparecem os 3 primeiros parágrafos e o botão “Continuar lendo”.</p>` : ''}
+    <div class="acts"><button class="btn" type="submit">Salvar</button>${(S().textos || {})[s.id] ? `<button class="btn ghost" type="button" data-txt-orig="${s.id}">Voltar ao original</button>` : ''}</div>
+    <a class="hint" href="./#${s.id}" target="_blank" rel="noopener" style="color:var(--green);font-weight:600">Ver no site ↗</a>
+  </form>`;
+}
+
+/* Ações da aba Site */
+async function trocarSlot(id, file){
+  if (ocupado) return; ocupado = true; toast('Preparando a foto…');
+  try { const img = await comprimir(file, 1400, .8, 420000), v = Date.now();
+    await api.setImg('site-foto-' + id, img, v);
+    await salvarSite(s => { s.fotos = {...(s.fotos || {}), [id]: {v}}; }, 'Foto trocada. O site já mostra a foto nova.'); render();
+  } catch (e){ console.error(e); toast('Não deu para enviar essa foto. Tente outra ou confira a internet.'); }
+  finally { ocupado = false; }
+}
+async function addRoda(files){
+  if (ocupado || !files.length) return; ocupado = true; let n = 0;
+  try {
+    for (const f of files){
+      toast(`Enviando foto ${n + 1} de ${files.length}…`);
+      const img = await comprimir(f, 1200, .78, 340000), v = Date.now(), id = 'r' + v.toString(36) + Math.random().toString(36).slice(2, 5);
+      await api.setImg('site-roda-' + id, img, v);
+      await salvarSite(s => { s.roda = {ativo: true, ...(s.roda || {})}; s.roda.itens = [...(s.roda.itens || []), {id, v, legenda: ''}]; });
+      n++;
+    }
+    toast(n > 1 ? `${n} fotos na galeria da Roda.` : 'Foto na galeria da Roda.'); render();
+  } catch (e){ console.error(e); toast(n ? `Entraram ${n} fotos; as outras não foram.` : 'Não deu para enviar. Confira a internet.'); render(); }
+  finally { ocupado = false; }
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t || tab !== 'site') return;
+  try {
+    if (t.dataset.sub){ sub = t.dataset.sub; sujo = false; txtAberto = topAberto = null; render(); return; }
+    if (t.dataset.slotOrig){ if (!confirm('Voltar à foto original deste lugar?')) return; const id = t.dataset.slotOrig;
+      await salvarSite(s => { const f = {...(s.fotos || {})}; delete f[id]; s.fotos = f; }, 'Voltou a foto original.'); await api.delImg('site-foto-' + id); render(); return; }
+    if (t.dataset.rodaCfg){ const k = t.dataset.rodaCfg, on = t.getAttribute('aria-checked') !== 'true';
+      await salvarSite(s => { s.roda = {...(s.roda || {}), [k]: on}; }, k === 'ativo' ? (on ? 'Galeria ligada no site.' : 'Galeria escondida do site.') : (on ? 'Botão da Roda ligado.' : 'Botão da Roda desligado.')); render(); return; }
+    if (t.dataset.rodaMover){ const id = t.dataset.rodaMover, d = Number(t.dataset.dir);
+      await salvarSite(s => { const it = [...((s.roda || {}).itens || [])], i = it.findIndex(x => x.id === id), j = i + d; if (i < 0 || j < 0 || j >= it.length) return; [it[i], it[j]] = [it[j], it[i]]; s.roda = {...s.roda, itens: it}; }); render(); return; }
+    if (t.dataset.rodaDel){ if (!confirm('Apagar esta foto da galeria da Roda?')) return; const id = t.dataset.rodaDel;
+      await salvarSite(s => { s.roda = {...(s.roda || {}), itens: ((s.roda || {}).itens || []).filter(x => x.id !== id)}; }, 'Foto apagada da galeria.'); await api.delImg('site-roda-' + id); render(); return; }
+    if (t.dataset.mover){ const ordem = ordemAtual(), i = ordem.indexOf(t.dataset.mover), j = i + Number(t.dataset.dir); if (i < 0 || j < 0 || j >= ordem.length) return;
+      [ordem[i], ordem[j]] = [ordem[j], ordem[i]]; await salvarSite(s => { s.ordem = ordem; }); render(); return; }
+    if (t.dataset.secVis){ const id = t.dataset.secVis, on = t.getAttribute('aria-checked') !== 'true';
+      await salvarSite(s => { const oc = new Set(s.ocultas || []); on ? oc.delete(id) : oc.add(id); s.ocultas = [...oc]; }, on ? `${nomeSecao(id)}: aparece no site.` : `${nomeSecao(id)}: escondida do site.`); render(); return; }
+    if (t.id === 'bOrdemOrig'){ if (!confirm('Voltar à ordem original e mostrar todas as seções?')) return; await salvarSite(s => { delete s.ordem; delete s.ocultas; }, 'Seções na ordem original.'); render(); return; }
+    if (t.id === 'bTopNovo'){ topAberto = 'novo'; sujo = false; render(); return; }
+    if (t.hasAttribute('data-top-canc')){ topAberto = null; sujo = false; render(); return; }
+    if (t.dataset.topEd){ topAberto = topAberto === t.dataset.topEd ? null : t.dataset.topEd; sujo = false; render(); return; }
+    if (t.dataset.topDel){ if (!confirm('Apagar este tópico do site?')) return; const id = t.dataset.topDel, tinhaFoto = !!((S().topicos || {})[id] || {}).foto;
+      await salvarSite(s => { const tp = {...(s.topicos || {})}; delete tp[id]; s.topicos = tp; s.ordem = (s.ordem || []).filter(x => x !== 'topico-' + id); s.ocultas = (s.ocultas || []).filter(x => x !== 'topico-' + id); }, 'Tópico apagado.');
+      if (tinhaFoto) await api.delImg('site-topico-' + id); topAberto = null; render(); return; }
+    if (t.dataset.txt){ txtAberto = txtAberto === t.dataset.txt ? null : t.dataset.txt; sujo = false; render(); if (txtAberto) document.getElementById('tx-' + txtAberto)?.scrollIntoView({block:'nearest'}); return; }
+    if (t.dataset.txtOrig){ if (!confirm('Voltar ao texto original desta seção?')) return; const id = t.dataset.txtOrig;
+      await salvarSite(s => { const tx = {...(s.textos || {})}; delete tx[id]; s.textos = tx; }, 'Texto original de volta.'); render(); return; }
+  } catch (err){ console.error(err); toast('Não deu para salvar. Tente de novo.'); }
+});
+document.addEventListener('change', async e => {
+  if (tab !== 'site') return;
+  const el = e.target;
+  if (el.dataset.slotIn && el.files[0]){ trocarSlot(el.dataset.slotIn, el.files[0]); return; }
+  if (el.id === 'rodaIn' && el.files.length){ addRoda([...el.files]); return; }
+  if (el.dataset.leg != null){ const id = el.dataset.leg, legenda = el.value.trim().slice(0, 90);
+    try { await salvarSite(s => { s.roda = {...(s.roda || {}), itens: ((s.roda || {}).itens || []).map(x => x.id === id ? {...x, legenda} : x)}; }, 'Legenda salva.'); } catch (err){ toast('Não deu para salvar a legenda.'); } }
+});
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#fTxt,#fTop')) sujo = true; });
+document.addEventListener('submit', async e => {
+  const f = e.target;
+  if (f.id === 'fTxt'){
+    const id = f.dataset.sec, d = SB.textos[id], fd = new FormData(f), o = {};
+    const val = k => fd.get(k) == null ? null : String(fd.get(k));
+    if (val('eyebrow') != null && normTxt(val('eyebrow')) !== normTxt(d.eyebrow)) o.eyebrow = normTxt(val('eyebrow'));
+    if (val('titulo') != null && (normTxt(val('titulo')) !== normTxt(d.titulo) || normTxt(val('destaque')) !== normTxt(d.destaque))){ o.titulo = normTxt(val('titulo')); o.destaque = normTxt(val('destaque')); }
+    if (val('texto') != null && normTxt(val('texto')) !== normTxt(d.texto)) o.texto = normTxt(val('texto'));
+    if (val('historia') != null && normTxt(val('historia')) !== normTxt(d.historia)) o.historia = normTxt(val('historia'));
+    if ((o.titulo != null && !o.titulo.trim() && !o.destaque) || (o.historia != null && !o.historia.trim())){ toast('O título e a história não podem ficar vazios.'); return; }
+    const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+    try { await salvarSite(s => { const tx = {...(s.textos || {})}; if (Object.keys(o).length) tx[id] = o; else delete tx[id]; s.textos = tx; }, Object.keys(o).length ? 'Texto salvo. O site já mostra.' : 'Nada mudou: o texto continua o original.'); txtAberto = null; render(); }
+    catch (err){ console.error(err); btn.disabled = false; toast('Não deu para salvar. Tente de novo.'); }
+    return;
+  }
+  if (f.id === 'fTop'){
+    const idAnt = f.dataset.top, novo = idAnt === 'novo', id = novo ? 't' + Date.now().toString(36) : idAnt, fd = new FormData(f), ant = novo ? {} : ((S().topicos || {})[id] || {});
+    const titulo = String(fd.get('titulo') || '').trim(), link = normLink(fd.get('link')), botao = String(fd.get('botao') || '').trim();
+    if (!titulo){ toast('Escreva o título do tópico.'); return; }
+    if (link === null){ toast('Confira o link: use um site, um número de WhatsApp ou um @ do Instagram.'); return; }
+    if (botao && !link){ toast('Coloque o link do botão (ou apague o texto do botão).'); return; }
+    const t = {etiqueta: String(fd.get('etiqueta') || '').trim(), titulo, destaque: String(fd.get('destaque') || '').trim(), texto: normTxt(fd.get('texto')),
+      visual: fd.get('visual') === 'verde' ? 'verde' : 'claro', lado: fd.get('lado') === 'direita' ? 'direita' : 'esquerda', botao, link: link || '', criadoEm: ant.criadoEm || Date.now()};
+    const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+    try {
+      const arq = fd.get('foto'), tirar = !!fd.get('semfoto');
+      if (arq && arq.size){ toast('Preparando a foto…'); const img = await comprimir(arq, 1200, .78, 340000), v = Date.now(); await api.setImg('site-topico-' + id, img, v); t.foto = v; }
+      else if (ant.foto && !tirar) t.foto = ant.foto;
+      await salvarSite(s => { s.topicos = {...(s.topicos || {}), [id]: t}; }, novo ? 'Tópico criado. Já aparece no site, antes de “Como chegar”.' : 'Tópico salvo.');
+      if (tirar && ant.foto && !(arq && arq.size)) await api.delImg('site-topico-' + id);
+      topAberto = null; render();
+    } catch (err){ console.error(err); btn.disabled = false; toast('Não deu para salvar o tópico. Tente de novo.'); }
+  }
+});
+
+/* ===== Aba: Status (como o do Instagram) ===== */
+let stFiles = [], stPrev = [], limpouStatus = false;
+const H24 = 24 * 3600e3;
+function statusNoAr(){ const agora = Date.now(); return ((S().status || {}).itens || []).filter(x => !x.expira || x.expira > agora); }
+function restaStatus(x){ if (!x.expira) return 'Fica até você apagar'; const h = Math.max(0, (x.expira - Date.now()) / 3600e3); return h >= 1 ? `Some em ${Math.floor(h)} h` : `Some em ${Math.max(1, Math.round(h * 60))} min`; }
+async function miniatura(file){
+  const url = URL.createObjectURL(file);
+  try { const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    const l = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas'); c.width = c.height = 160;
+    c.getContext('2d').drawImage(img, (img.naturalWidth - l) / 2, (img.naturalHeight - l) / 2, l, l, 0, 0, 160, 160);
+    return c.toDataURL('image/jpeg', .72); } finally { URL.revokeObjectURL(url); }
+}
+async function limparStatus(){
+  if (limpouStatus || !SITE) return; limpouStatus = true;
+  const agora = Date.now(), velhos = ((S().status || {}).itens || []).filter(x => x.expira && x.expira <= agora);
+  if (!velhos.length) return;
+  try { await salvarSite(s => { s.status = {...(s.status || {}), itens: ((s.status || {}).itens || []).filter(x => !(x.expira && x.expira <= agora))}; });
+    for (const x of velhos) await api.delImg('site-status-' + x.id); } catch (e){ console.warn('Limpeza do status:', e); }
+}
+function vStatus(){
+  limparStatus();
+  const ativos = statusNoAr(), grupos = [...new Set(((S().status || {}).itens || []).map(x => x.grupo || 'Hoje'))];
+  const porGrupo = {}; ativos.sort((a, b) => (a.criadoEm || 0) - (b.criadoEm || 0)).forEach(x => (porGrupo[x.grupo || 'Hoje'] ||= []).push(x));
+  return `
+  <form class="card stack" id="fStatus">
+    <div><h3>Status do cardápio</h3><p class="sub" style="margin:0">Fotos rápidas do dia, como o status do Instagram. Aparecem em bolinhas no topo do cardápio; o cliente toca e vê em tela cheia.</p></div>
+    <label class="btn gold big up">${stFiles.length ? 'Escolher outras fotos' : '+ Escolher fotos'}<input type="file" accept="image/*" multiple id="stIn" hidden></label>
+    ${stPrev.length ? `<div class="stp">${stPrev.map(u => `<img src="${esc(u)}" alt="">`).join('')}</div><p class="hint">${stPrev.length} ${stPrev.length > 1 ? 'fotos escolhidas. Entram nessa ordem.' : 'foto escolhida.'} Fotos em pé ficam melhores.</p>` : '<p class="hint">Dá para escolher várias de uma vez. Fotos em pé ficam melhores.</p>'}
+    <label class="field">Nome da bolinha<input name="grupo" list="stGrupos" value="${esc(grupos[0] || 'Hoje')}" maxlength="18" placeholder="Ex.: Hoje, Natal, Cardápio"></label>
+    <datalist id="stGrupos">${[...new Set(['Hoje', ...grupos, 'Novidades', 'Bastidores'])].map(g => `<option value="${esc(g)}">`).join('')}</datalist>
+    <label class="field">Legenda (opcional)<textarea name="legenda" rows="2" maxlength="160" placeholder="Ex.: Saiu do forno agora ☕"></textarea></label>
+    <div class="row2"><label class="field">Botão (opcional)<input name="botao" maxlength="30" placeholder="Ex.: Ver no cardápio"></label>
+      <label class="field">Link do botão<input name="link" maxlength="300" placeholder="Site, WhatsApp, @instagram ou #cardapio"></label></div>
+    <label class="field">Quanto tempo fica no ar<select name="duracao"><option value="24">Some sozinho em 24 horas</option><option value="0">Fica até eu apagar</option></select></label>
+    <button class="btn big" type="submit" ${stFiles.length ? '' : 'disabled'}>Publicar no status</button>
+  </form>
+  <div class="card"><h3>No ar agora</h3><p class="sub" style="margin:0">${ativos.length ? `${ativos.length} ${ativos.length > 1 ? 'fotos' : 'foto'} em ${Object.keys(porGrupo).length} ${Object.keys(porGrupo).length > 1 ? 'bolinhas' : 'bolinha'}.` : 'Nenhum status no ar. A faixa de bolinhas só aparece no site quando tiver status.'}</p></div>
+  ${Object.entries(porGrupo).map(([g, its]) => `<h4 class="stg">${esc(g)}</h4><div class="fg">${its.map(x => `
+    <div class="fc"><img src="${esc(imgDe('site-status-' + x.id) || x.thumb)}" alt="" style="aspect-ratio:9/16">
+      <div class="fi"><input data-st-leg="${esc(x.id)}" value="${esc(x.legenda || '')}" maxlength="160" placeholder="Legenda" aria-label="Legenda do status">
+        <small>${restaStatus(x)}${x.botao ? ' · botão “' + esc(x.botao) + '”' : ''}</small>
+        <div class="fa"><button class="mini danger" data-st-del="${esc(x.id)}">Apagar</button></div></div></div>`).join('')}</div>`).join('')}`;
+}
+document.addEventListener('change', async e => {
+  if (tab !== 'status') return;
+  const el = e.target;
+  if (el.id === 'stIn'){
+    stFiles = [...el.files]; stPrev.forEach(u => URL.revokeObjectURL(u)); stPrev = stFiles.map(f => URL.createObjectURL(f));
+    const f = $('#fStatus'), keep = f ? Object.fromEntries(new FormData(f)) : {};
+    sujo = false; render(); const nf = $('#fStatus');
+    if (nf) for (const [k, v] of Object.entries(keep)) { const i = nf.querySelector(`[name="${k}"]`); if (i && typeof v === 'string') i.value = v; }
+    sujo = stFiles.length > 0; return;
+  }
+  if (el.dataset.stLeg != null){ const id = el.dataset.stLeg, legenda = el.value.trim().slice(0, 160);
+    try { await salvarSite(s => { s.status = {...(s.status || {}), itens: ((s.status || {}).itens || []).map(x => x.id === id ? {...x, legenda} : x)}; }, 'Legenda salva.'); } catch (err){ toast('Não deu para salvar a legenda.'); } }
+});
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t || tab !== 'status' || !t.dataset.stDel) return;
+  if (!confirm('Apagar este status?')) return; const id = t.dataset.stDel;
+  try { await salvarSite(s => { s.status = {...(s.status || {}), itens: ((s.status || {}).itens || []).filter(x => x.id !== id)}; }, 'Status apagado.'); await api.delImg('site-status-' + id); render(); }
+  catch (err){ console.error(err); toast('Não deu para apagar. Tente de novo.'); }
+});
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#fStatus')) sujo = true; });
+document.addEventListener('submit', async e => {
+  const f = e.target; if (f.id !== 'fStatus') return;
+  if (!stFiles.length || ocupado){ toast('Escolha pelo menos uma foto.'); return; }
+  const fd = new FormData(f), link = normLink(fd.get('link')), botao = String(fd.get('botao') || '').trim();
+  if (link === null){ toast('Confira o link: use um site, um WhatsApp, um @ do Instagram ou #cardapio.'); return; }
+  if (botao && !link){ toast('Coloque o link do botão (ou apague o texto do botão).'); return; }
+  const grupo = String(fd.get('grupo') || '').trim().slice(0, 18) || 'Hoje', legenda = String(fd.get('legenda') || '').trim().slice(0, 160), dur = fd.get('duracao') === '0' ? 0 : H24;
+  ocupado = true; const btn = f.querySelector('[type=submit]'); btn.disabled = true; let n = 0;
+  try {
+    for (const file of stFiles){
+      toast(stFiles.length > 1 ? `Publicando ${n + 1} de ${stFiles.length}…` : 'Publicando…');
+      const img = await comprimir(file, 1280, .8, 380000), thumb = await miniatura(file), v = Date.now(), id = 's' + v.toString(36) + Math.random().toString(36).slice(2, 5);
+      await api.setImg('site-status-' + id, img, v);
+      await salvarSite(s => { s.status = {...(s.status || {})}; s.status.itens = [...(s.status.itens || []), {id, v, grupo, legenda, botao, link: link || '', thumb, criadoEm: v, expira: dur ? v + dur : 0}]; });
+      n++;
+    }
+    stFiles = []; stPrev.forEach(u => URL.revokeObjectURL(u)); stPrev = []; sujo = false;
+    toast(n > 1 ? `${n} fotos no status. Já aparecem no cardápio.` : 'Status publicado. Já aparece no cardápio.'); render();
+  } catch (err){ console.error(err); sujo = false; toast(n ? `Entraram ${n}; as outras não foram. Tente de novo.` : 'Não deu para publicar. Confira a internet.'); render(); }
+  finally { ocupado = false; }
+});
+
 /* ===== Eventos ===== */
 document.addEventListener('click', async e => {
   const t = e.target.closest('button,a'); if (!t) return;
-  if (t.dataset.tab){ tab = t.dataset.tab; aberto = null; render(); return; }
+  if (t.dataset.tab){ tab = t.dataset.tab; aberto = null; sujo = false; render(); return; }
   if (t.dataset.go){ tab = t.dataset.go; if (t.dataset.filtro){ cat = t.dataset.filtro; q = ''; } render(); return; }
   if (t.dataset.fcup){ fCup = t.dataset.fcup; render(); return; }
   if (t.dataset.ver){ $('#cod') && ($('#cod').value = t.dataset.ver); conferir(t.dataset.ver); window.scrollTo({top:0, behavior:'smooth'}); return; }
@@ -484,8 +844,9 @@ document.addEventListener('click', async e => {
   if (t.dataset.ffoto){ fFoto = t.dataset.ffoto; render(); return; }
   if (t.dataset.foto){ mudarFoto(t.dataset.foto, t.dataset.st); return; }
   if (t.dataset.delfoto){ if (!confirm('Apagar esta foto de vez? O cupom dela continua valendo.')) return; try { await api.delFoto(t.dataset.delfoto); toast('Foto apagada.'); } catch(err){ toast('Não deu para apagar.'); } return; }
-  if (t.dataset.cfg){ const on = t.getAttribute('aria-checked') !== 'true';
-    try { await api.saveCfg(t.dataset.cfg === 'natal' ? {natal:on} : {cupom:{ativo:on}}); toast(t.dataset.cfg === 'natal' ? (on ? 'Tema de Natal ligado.' : 'Tema de Natal desligado.') : (on ? 'Cupom ligado no site.' : 'Cupom desligado no site.')); }
+  if (t.dataset.cfg){ const on = t.getAttribute('aria-checked') !== 'true', k = t.dataset.cfg;
+    try { await api.saveCfg(k === 'natal' ? {natal:on} : k === 'novidade' ? {novidade:{...cfg().novidade, ativo:on}} : {cupom:{ativo:on}});
+      toast(k === 'natal' ? (on ? 'Tema de Natal ligado.' : 'Tema de Natal desligado.') : k === 'novidade' ? (on ? 'Novidade aparece no site.' : 'Novidade escondida do site.') : (on ? 'Cupom ligado no site.' : 'Cupom desligado no site.')); }
     catch(err){ console.error(err); toast('Não deu para salvar.'); } return; }
   if (t.getAttribute('role') === 'switch' && t.closest('form')){ t.setAttribute('aria-checked', String(t.getAttribute('aria-checked') !== 'true')); if (t.closest('#fDest')) atualizarPrevia(t.closest('form')); return; }
 });
@@ -538,6 +899,7 @@ function showApp(){ $('#vLogin').hidden = true; $('#vApp').hidden = false; rende
 /* ===== Backend: Firebase ou demonstração ===== */
 async function boot(){
   try { BASE = (await (await fetch('./cardapio-base.json', {cache:'no-cache'})).json()).itens; } catch(e){ BASE = []; }
+  try { SITEMOD = await import('./site-ao-vivo.js'); SB = await (await fetch('./site-base.json', {cache:'no-cache'})).json(); } catch(e){ console.error('Configurações do site:', e); }
   let cfgFb = null;
   try { cfgFb = (await import('./firebase-config.js')).FIREBASE_CONFIG; } catch(e){}
   const demo = new URLSearchParams(location.search).has('demo') || !cfgFb || String(cfgFb.apiKey || '').startsWith('COLE');
@@ -565,7 +927,10 @@ async function boot(){
         else await F.deleteDoc(F.doc(db, 'mural', f.id));
       },
       delFoto: async id => { await F.deleteDoc(F.doc(db, 'mural', id)); await F.deleteDoc(F.doc(db, 'fotos', id)); },
-      saveCfg: d => F.setDoc(F.doc(db, 'config', 'cardapio'), {...d, atualizadoEm: now()}, {merge: true})
+      saveCfg: d => F.setDoc(F.doc(db, 'config', 'cardapio'), {...d, atualizadoEm: now()}, {merge: true}),
+      saveSite: d => F.setDoc(F.doc(db, 'config', 'site'), {...d, atualizadoEm: now()}),
+      setImg: (id, img, v) => F.setDoc(F.doc(db, 'config', id), {img, v, em: now()}),
+      delImg: id => F.deleteDoc(F.doc(db, 'config', id))
     };
     A.onAuthStateChanged(auth, u => {
       unsub.forEach(f => f()); unsub = [];
@@ -576,6 +941,12 @@ async function boot(){
       unsub.push(F.onSnapshot(F.query(F.collection(db, 'cupons'), F.orderBy('criadoEm', 'desc'), F.limit(400)), s => { CUPONS = s.docs.map(d => ({id:d.id, ...d.data()})); render(); }, semPermissao));
       unsub.push(F.onSnapshot(F.query(F.collection(db, 'fotos'), F.orderBy('criadoEm', 'desc'), F.limit(80)), s => { FOTOS = s.docs.map(d => ({id:d.id, ...d.data()})); render(); }, semPermissao));
       unsub.push(F.onSnapshot(F.doc(db, 'config', 'cardapio'), s => { CFG = s.exists() ? s.data() : null; if (tab !== 'destaque' || !rascunho) render(); }, () => {}));
+      // configurações do site: config/site e as fotos (config/site-foto-*, site-roda-*, site-topico-*)
+      unsub.push(F.onSnapshot(F.query(F.collection(db, 'config'), F.where(F.documentId(), '>=', 'site'), F.where(F.documentId(), '<=', 'site\uf8ff')), s => {
+        const imgs = {}; let site = {};
+        s.docs.forEach(d => { if (d.id === 'site') site = d.data(); else imgs[d.id] = d.data(); });
+        SITE = site; atualizarImgs(imgs); if (tab !== 'destaque' || !rascunho) render();
+      }, err => console.error('Configurações do site:', err)));
     });
   } catch (e){
     console.error(e); document.body.innerHTML = '<p style="padding:24px">Não foi possível carregar o Firebase. Confira a internet e o arquivo firebase-config.js.</p>';
@@ -611,8 +982,12 @@ function startDemo(){
     addItem: async d => { OV['novo' + seq++] = {...d, criadoEm: Date.now()}; render(); },
     setFoto: async (f, st) => { f.status = st; render(); },
     delFoto: async id => { FOTOS = FOTOS.filter(x => x.id !== id); render(); },
-    saveCfg: async d => { CFG = {...(CFG || {}), ...d, novidade:{...(CFG?.novidade || {}), ...(d.novidade || {})}, google:{...(CFG?.google || {}), ...(d.google || {})}, cupom:{...(CFG?.cupom || {}), ...(d.cupom || {})}}; render(); }
+    saveCfg: async d => { CFG = {...(CFG || {}), ...d, novidade:{...(CFG?.novidade || {}), ...(d.novidade || {})}, google:{...(CFG?.google || {}), ...(d.google || {})}, cupom:{...(CFG?.cupom || {}), ...(d.cupom || {})}}; render(); },
+    saveSite: async d => { SITE = JSON.parse(JSON.stringify(d)); render(); },
+    setImg: async (id, img, v) => { if (IMGV[id]) URL.revokeObjectURL(IMGV[id].url); IMGV[id] = {v, url: dataParaUrl(img)}; },
+    delImg: async id => { if (IMGV[id]){ URL.revokeObjectURL(IMGV[id].url); delete IMGV[id]; } render(); }
   };
+  SITE = {};
   showApp();
 }
 
