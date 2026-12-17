@@ -2,7 +2,8 @@
    O site lê do Firebase o que o dono muda no painel:
    - itens do cardápio (preço, nome, textos, "esgotado hoje", itens escondidos e pratos novos);
    - novidade do topo, nota do Google, tema de Natal e cupom ligado/desligado;
-   - mural de momentos (fotos de clientes aprovadas pelo dono).
+   - mural de momentos (fotos de clientes aprovadas pelo dono);
+   - configurações do site da aba "Site" do painel (fotos, seções, textos, tópicos e galeria da Roda), em site-ao-vivo.js.
    E envia para o Firebase a foto que o cliente compartilha na galeria, gerando um cupom único de 10%.
    Se o Firebase não responder, o site continua exatamente como está no index.html. */
 
@@ -80,7 +81,9 @@ function aplicarCardapio(docs){
   });
   const base = BASE.filter(b => !(ov[b.id] && ov[b.id].oculto)).map(b => {
     const o = ov[b.id]; if (!o) return {...b};
-    return {...b, name:o.nome || b.name, price:o.preco || b.price, desc:o.desc != null ? o.desc : b.desc, detail:o.detalhe || b.detail, esgotado:!!o.esgotado};
+    let img = b.img;
+    if (o.foto && fotos){ img = 'ov_' + b.id; fotos[img] = o.foto; }   // foto nova do prato, enviada pelo painel
+    return {...b, img, name:o.nome || b.name, price:o.preco || b.price, desc:o.desc != null ? o.desc : b.desc, detail:o.detalhe || b.detail, esgotado:!!o.esgotado};
   });
   items.length = 0;
   const ordem = cats ? Object.keys(cats) : [...new Set(base.map(b => b.category))];
@@ -187,19 +190,26 @@ function guardar(parte, valor){
 async function iniciar(){
   if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, {once:true}));
   envolverSetMenu();
+  let site = null;
+  try { site = await import('./site-ao-vivo.js'); } catch (e) { console.warn('Configurações do site indisponíveis.', e); }
   // aplica na hora o que veio do painel na última visita (sem esperar a internet)
   try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c){ if (c.config) aplicarConfig(c.config); if (c.cardapio) aplicarCardapio(c.cardapio); } } catch (e) {}
 
   let cfg = null;
-  try { cfg = (await import('./firebase-config.js')).FIREBASE_CONFIG; } catch (e) { return; }
+  try { cfg = (await import('./firebase-config.js')).FIREBASE_CONFIG; } catch (e) { site && site.ligarSite(null); return; }
   let F, A, app;
   try {
     const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
     A = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
     F = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
     app = initializeApp(cfg);
-  } catch (e){ console.warn('Firebase indisponível: o cardápio segue como está no arquivo.', e); return; }
-  const db = F.getFirestore(app), auth = A.getAuth(app);
+  } catch (e){ console.warn('Firebase indisponível: o cardápio segue como está no arquivo.', e); site && site.ligarSite(null); return; }
+  // guarda no aparelho o que já veio do Firebase (fotos do site inclusive): na próxima visita abre na hora
+  let db;
+  try { db = F.initializeFirestore(app, {localCache: F.persistentLocalCache({tabManager: F.persistentMultipleTabManager()})}); }
+  catch (e) { db = F.getFirestore(app); }
+  const auth = A.getAuth(app);
+  if (site) try { site.ligarSite(db, F); } catch (e) { console.warn('Configurações do site:', e); }
   const aviso = e => console.warn('Cardápio ao vivo:', e && e.code);
 
   F.onSnapshot(F.doc(db, 'config', 'cardapio'), s => {
