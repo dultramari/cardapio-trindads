@@ -5,6 +5,8 @@
    - config/site-roda-<id> .. fotos da galeria da Roda de Sabores;
    - config/site-topico-<id>  foto de cada tópico novo;
    - config/site-status-<id>  fotos do status (como o do Instagram), que aparecem em bolinhas no topo do cardápio.
+   Vídeos: o arquivo fica no Firebase Storage (pasta site/videos) e o item guarda {url, path, dur};
+   a capa do vídeo fica no lugar da foto, então sem o vídeo o site mostra a capa.
    O painel (painel.html) usa a mesma lista de seções e fotos daqui.
    Se o Firebase não responder, o site fica exatamente como está no index.html. */
 
@@ -40,6 +42,47 @@ export const SLOTS = [
   {id:'galeria-3', nome:'Galeria do espaço · 3', onde:'“Um convite para ficar”, a de baixo.', secao:'galeria', formato:'deitada', exemplo:true},
   {id:'visita', nome:'Como chegar', onde:'Ao lado do endereço e do botão de rota.', secao:'visita', formato:'deitada', exemplo:true}
 ];
+
+/* ---------- Vídeos: tocam mudos, em loop, só quando aparecem na tela ---------- */
+export const urlVideo = u => { u = String(u || ''); return /^https:\/\/(firebasestorage\.googleapis\.com|storage\.googleapis\.com|[\w.-]+\.firebasestorage\.app)\//.test(u) || /^blob:/.test(u) ? u : ''; };
+let obsVideo = null;
+function observarVideo(v){
+  const tocar = () => { if (v.preload !== 'auto') v.preload = 'auto'; const p = v.play(); if (p) p.catch(() => {}); };
+  if (!('IntersectionObserver' in window)){ tocar(); return; }
+  if (!obsVideo) obsVideo = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) e.target.__tocar && e.target.__tocar(); else e.target.pause(); }), {threshold: .2});
+  v.__tocar = tocar; obsVideo.observe(v);
+}
+export function videoNoLugar(caixa, video, capa){
+  if (!caixa) return null;
+  let v = caixa.querySelector(':scope > video.midia-video');
+  const url = video && urlVideo(video.url);
+  if (!url){ if (v){ if (obsVideo) obsVideo.unobserve(v); v.pause(); v.remove(); } caixa.classList.remove('com-video'); return null; }
+  if (!v){
+    v = document.createElement('video'); v.className = 'midia-video';
+    v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.preload = 'none';
+    ['muted', 'playsinline', 'loop'].forEach(a => v.setAttribute(a, '')); v.setAttribute('aria-hidden', 'true');
+    caixa.appendChild(v); observarVideo(v);
+  }
+  if (capa && v.getAttribute('poster') !== capa) v.setAttribute('poster', capa);
+  if (v.getAttribute('src') !== url) v.setAttribute('src', url);
+  caixa.classList.add('com-video');
+  return v;
+}
+/* Vídeo em tela cheia, com som e controles (galeria da Roda) */
+let vidDlg = null;
+export function abrirVideo(url, capa, titulo){
+  url = urlVideo(url); if (!url) return;
+  if (!vidDlg){
+    vidDlg = document.createElement('dialog'); vidDlg.className = 'vid-view'; vidDlg.setAttribute('aria-label', 'Vídeo do Trindad’s Coffee');
+    vidDlg.innerHTML = '<video controls playsinline></video><button class="st-fechar" type="button" aria-label="Fechar o vídeo">×</button>';
+    document.body.appendChild(vidDlg);
+    vidDlg.querySelector('button').addEventListener('click', () => vidDlg.close());
+    vidDlg.addEventListener('close', () => { const v = vidDlg.querySelector('video'); v.pause(); v.removeAttribute('src'); v.load(); document.documentElement.classList.remove('st-aberto'); });
+  }
+  const v = vidDlg.querySelector('video'); v.setAttribute('poster', capa || ''); v.src = url; if (titulo) v.setAttribute('aria-label', titulo);
+  vidDlg.showModal(); document.documentElement.classList.add('st-aberto');
+  const p = v.play(); if (p) p.catch(() => {});
+}
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CACHE = 'trindads-site-v1';
@@ -171,8 +214,9 @@ function aplicarTopicos(topicos, carregar){
     const chave = JSON.stringify(t);
     sec.className = 'topico section' + (t.visual === 'verde' ? ' topico-verde' : '');
     if (sec.dataset.chave !== chave){ sec.dataset.chave = chave; sec.innerHTML = htmlTopico(id, t); }
-    const img = sec.querySelector('[data-topico-img]');
-    if (img && t.foto && carregar) carregar('site-topico-' + id, t.foto).then(src => { if (src) img.src = src; }).catch(() => {});
+    const img = sec.querySelector('[data-topico-img]'), fig = sec.querySelector('.topico-foto');
+    const vid = videoNoLugar(fig, t.video, null);
+    if (img && t.foto && carregar) carregar('site-topico-' + id, t.foto).then(src => { if (src){ img.src = src; if (vid) vid.setAttribute('poster', src); } }).catch(() => {});
   });
 }
 function aplicarLayout(site){
@@ -211,13 +255,13 @@ function aplicarRoda(roda, carregar){
   grid.dataset.n = String(itens.length);
   if (grid.dataset.chave !== chave){
     grid.dataset.chave = chave;
-    grid.innerHTML = itens.map((x, i) => `<figure class="rg-card" role="listitem" data-roda="${esc(x.id)}" tabindex="0">`
+    grid.innerHTML = itens.map((x, i) => `<figure class="rg-card${x.video && urlVideo(x.video.url) ? ' tem-video' : ''}" role="listitem" data-roda="${esc(x.id)}" tabindex="0">`
       + `<img alt="${esc(x.legenda || 'Roda de Sabores no Trindad’s Coffee')}" loading="lazy">`
       + (x.legenda ? `<figcaption><span>${String(i + 1).padStart(2, '0')}</span>${esc(x.legenda)}</figcaption>` : '') + `</figure>`).join('');
   }
   const encher = () => itens.forEach(x => {
-    const img = grid.querySelector(`[data-roda="${CSS.escape(x.id)}"] img`);
-    if (img && !img.getAttribute('src') && carregar) carregar('site-roda-' + x.id, x.v).then(src => { if (src){ img.src = src; img.closest('.rg-card').classList.add('pronta'); } }).catch(() => {});
+    const card = grid.querySelector(`[data-roda="${CSS.escape(x.id)}"]`), img = card && card.querySelector('img');
+    if (img && !img.getAttribute('src') && carregar) carregar('site-roda-' + x.id, x.v).then(src => { if (src){ img.src = src; card.classList.add('pronta'); if (x.video) videoNoLugar(card, x.video, src); } }).catch(() => {});
   });
   if (rodaVisivel) encher();
   else if (!rodaObs && 'IntersectionObserver' in window){
@@ -228,6 +272,8 @@ function aplicarRoda(roda, carregar){
 }
 function ligarRodaFoto(){
   const abrir = card => {
+    const vid = card.querySelector('video.midia-video');
+    if (vid){ abrirVideo(vid.getAttribute('src'), vid.getAttribute('poster'), card.querySelector('figcaption')?.lastChild?.textContent || 'Roda de Sabores'); return; }
     const img = card.querySelector('img'); if (!img || !img.getAttribute('src')) return;
     const dlg = document.getElementById('photo-dialog'), big = document.getElementById('large-photo-img'), tit = document.getElementById('photo-title');
     if (!dlg || !big || typeof dlg.showModal !== 'function') return;
@@ -241,7 +287,8 @@ function ligarRodaFoto(){
 
 /* ---------- Status (como o do Instagram): bolinhas no topo e tela cheia ---------- */
 const VISTOS = 'trindads-status-vistos';
-const DUR = 5500;   // tempo de cada foto na tela
+const DUR = 5500;   // tempo de cada foto na tela (o vídeo dura o tempo dele, até 60 s)
+let SOM_MUDO = false;
 const lerVistos = () => { try { return new Set(JSON.parse(localStorage.getItem(VISTOS) || '[]')); } catch (e) { return new Set(); } };
 function marcarVisto(id){ const v = lerVistos(); if (v.has(id)) return; v.add(id); try { localStorage.setItem(VISTOS, JSON.stringify([...v].slice(-300))); } catch (e) {} }
 export function statusAtivos(st, agora = Date.now()){ return ((st && st.itens) || []).filter(x => x && x.id && (!x.expira || x.expira > agora)); }
@@ -263,13 +310,13 @@ function aplicarStatus(st, carregar){
   const track = bar.querySelector('.sb-track'); if (!track) return;
   track.innerHTML = grupos.map((g, i) => { const capa = g.itens[g.itens.length - 1];
     return `<button class="sb-item${g.visto ? ' visto' : ''}" type="button" role="listitem" data-status-grupo="${i}" aria-label="Ver o status ${esc(g.nome)}${g.visto ? '' : ' (novo)'}">`
-      + `<span class="sb-anel"><img alt="" src="${esc(capa.thumb || '')}"></span><span class="sb-nome">${esc(g.nome)}</span></button>`; }).join('');
+      + `<span class="sb-anel"><img alt="" src="${esc(capa.thumb || '')}">${capa.video ? '<i class="sb-play" aria-hidden="true">▶</i>' : ''}</span><span class="sb-nome">${esc(g.nome)}</span></button>`; }).join('');
 }
 function montarViewer(){
   const dlg = document.createElement('dialog'); dlg.className = 'st-view'; dlg.setAttribute('aria-label', 'Status do Trindad’s Coffee');
-  dlg.innerHTML = `<div class="st-palco"><img class="st-fundo" alt=""><img class="st-foto" alt=""><div class="st-sombra"></div>
+  dlg.innerHTML = `<div class="st-palco"><img class="st-fundo" alt=""><img class="st-foto" alt=""><video class="st-video" playsinline preload="auto" hidden></video><div class="st-sombra"></div>
     <div class="st-barras"></div>
-    <div class="st-topo"><span class="st-av" aria-hidden="true">T</span><span><b class="st-g"></b> <small class="st-q"></small></span><button class="st-fechar" type="button" aria-label="Fechar o status">×</button></div>
+    <div class="st-topo"><span class="st-av" aria-hidden="true">T</span><span><b class="st-g"></b> <small class="st-q"></small></span><button class="st-som" type="button" hidden aria-label="Ligar o som">🔇</button><button class="st-fechar" type="button" aria-label="Fechar o status">×</button></div>
     <button class="st-zona st-ant" type="button" aria-label="Foto anterior"></button><button class="st-zona st-prox" type="button" aria-label="Próxima foto"></button>
     <div class="st-legenda"><p></p><a class="st-cta" hidden></a></div></div>`;
   document.body.appendChild(dlg);
@@ -278,15 +325,28 @@ function montarViewer(){
   const barra = () => $v(`.st-barras i:nth-child(${VIEW.i + 1}) b`);
   function tick(t){
     if (!dlg.open) return;
-    if (!VIEW.pausa && VIEW.pronto){ const p = Math.min(1, (VIEW.gasto + (t - VIEW.ini)) / DUR); const b = barra(); if (b) b.style.width = (p * 100) + '%'; if (p >= 1){ proximo(); } }
+    if (!VIEW.pausa && VIEW.pronto){
+      const vd = $v('.st-video');
+      const p = VIEW.video ? (vd.duration ? Math.min(1, vd.currentTime / Math.min(vd.duration, 60)) : 0) : Math.min(1, (VIEW.gasto + (t - VIEW.ini)) / DUR);
+      const b = barra(); if (b) b.style.width = (p * 100) + '%'; if (p >= 1 || (VIEW.video && vd.ended)){ proximo(); }
+    }
     VIEW.raf = requestAnimationFrame(tick);
   }
-  function pausar(){ if (VIEW.pausa) return; VIEW.gasto += performance.now() - VIEW.ini; VIEW.pausa = true; }
-  function seguir(){ if (!VIEW.pausa) return; VIEW.ini = performance.now(); VIEW.pausa = false; }
+  const vd = $v('.st-video'), som = $v('.st-som');
+  const mostraSom = () => { som.textContent = vd.muted ? '🔇' : '🔊'; som.setAttribute('aria-label', vd.muted ? 'Ligar o som' : 'Desligar o som'); };
+  function tocarVideo(){
+    vd.muted = SOM_MUDO; mostraSom();
+    const p = vd.play();
+    if (p) p.catch(e => { if (e && e.name === 'NotAllowedError' && !vd.muted){ vd.muted = true; mostraSom(); vd.play().catch(() => {}); } });
+  }
+  function pausar(){ if (VIEW.pausa) return; VIEW.gasto += performance.now() - VIEW.ini; VIEW.pausa = true; if (VIEW.video) vd.pause(); }
+  function seguir(){ if (!VIEW.pausa) return; VIEW.ini = performance.now(); VIEW.pausa = false; if (VIEW.video && vd.paused) tocarVideo(); }
+  function pararVideo(){ vd.pause(); vd.removeAttribute('src'); vd.load(); vd.hidden = true; som.hidden = true; }
   function mostrar(g, i){
     const grupo = STATUS.grupos[g]; if (!grupo){ fechar(); return; }
     const it = grupo.itens[i]; if (!it){ fechar(); return; }
     VIEW.g = g; VIEW.i = i; VIEW.gasto = 0; VIEW.pronto = false; VIEW.pausa = true;
+    pararVideo(); VIEW.video = !!(it.video && urlVideo(it.video.url));
     marcarVisto(it.id);
     $v('.st-barras').innerHTML = grupo.itens.map((x, k) => `<i><b style="width:${k < i ? 100 : 0}%"></b></i>`).join('');
     $v('.st-g').textContent = grupo.nome; $v('.st-q').textContent = quando(it.criadoEm);
@@ -296,23 +356,34 @@ function montarViewer(){
     const cta = $v('.st-cta'), link = linkSeguro(it.link);
     cta.hidden = !(it.botao && link);
     if (!cta.hidden){ cta.textContent = it.botao + ' ↗'; cta.href = link; if (/^https?:/i.test(link)){ cta.target = '_blank'; cta.rel = 'noopener'; } else { cta.removeAttribute('target'); cta.removeAttribute('rel'); } }
-    const atual = it.id;
-    const pronto = src => { if (!dlg.open || grupo.itens[VIEW.i]?.id !== atual) return; if (src){ foto.src = src; foto.classList.add('ok'); } VIEW.pronto = true; seguir(); };
-    if (STATUS.carregar) STATUS.carregar('site-status-' + it.id, it.v).then(pronto).catch(() => pronto(null)); else pronto(null);
+    const atual = it.id, aqui = () => dlg.open && STATUS.grupos[VIEW.g] === grupo && grupo.itens[VIEW.i]?.id === atual;
+    if (VIEW.video){
+      // vídeo: a capa aparece enquanto carrega; a barra anda com o vídeo
+      if (STATUS.carregar) STATUS.carregar('site-status-' + it.id, it.v).then(src => { if (src && aqui()){ foto.src = src; foto.classList.add('ok'); vd.setAttribute('poster', src); } }).catch(() => {});
+      vd.hidden = false; som.hidden = false; vd.src = urlVideo(it.video.url);
+      const comecou = () => { if (!aqui() || VIEW.pronto) return; VIEW.pronto = true; VIEW.ini = performance.now(); VIEW.pausa = false; };
+      vd.onplaying = comecou;
+      vd.onerror = () => { if (!aqui()) return; VIEW.video = false; pararVideo(); VIEW.pronto = true; seguir(); };   // sem vídeo, fica a capa
+      tocarVideo();
+    } else {
+      const pronto = src => { if (!aqui()) return; if (src){ foto.src = src; foto.classList.add('ok'); } VIEW.pronto = true; seguir(); };
+      if (STATUS.carregar) STATUS.carregar('site-status-' + it.id, it.v).then(pronto).catch(() => pronto(null)); else pronto(null);
+    }
     // já busca a próxima foto
     const prox = grupo.itens[i + 1] || (STATUS.grupos[g + 1] || {itens: []}).itens[0];
     if (prox && STATUS.carregar) STATUS.carregar('site-status-' + prox.id, prox.v).catch(() => {});
   }
   function proximo(){ const g = STATUS.grupos[VIEW.g]; if (VIEW.i < g.itens.length - 1) mostrar(VIEW.g, VIEW.i + 1); else if (VIEW.g < STATUS.grupos.length - 1) mostrar(VIEW.g + 1, 0); else fechar(); }
   function anterior(){ if (VIEW.i > 0) mostrar(VIEW.g, VIEW.i - 1); else if (VIEW.g > 0) mostrar(VIEW.g - 1, STATUS.grupos[VIEW.g - 1].itens.length - 1); else mostrar(VIEW.g, 0); }
-  function fechar(){ cancelAnimationFrame(VIEW.raf); if (dlg.open) dlg.close(); }
+  function fechar(){ cancelAnimationFrame(VIEW.raf); pararVideo(); if (dlg.open) dlg.close(); }
   VIEW.abrir = g => { STATUS.grupos = gruposStatus(statusAtivos(STATUS.dados)); if (!STATUS.grupos.length) return; dlg.showModal(); document.documentElement.classList.add('st-aberto'); mostrar(Math.min(g, STATUS.grupos.length - 1), 0); cancelAnimationFrame(VIEW.raf); VIEW.raf = requestAnimationFrame(tick); };
-  dlg.addEventListener('close', () => { cancelAnimationFrame(VIEW.raf); document.documentElement.classList.remove('st-aberto'); aplicarStatus(STATUS.dados, STATUS.carregar); });
+  som.addEventListener('click', () => { SOM_MUDO = !vd.muted ? true : false; vd.muted = SOM_MUDO; mostraSom(); });
+  dlg.addEventListener('close', () => { cancelAnimationFrame(VIEW.raf); pararVideo(); document.documentElement.classList.remove('st-aberto'); aplicarStatus(STATUS.dados, STATUS.carregar); });
   $v('.st-fechar').addEventListener('click', fechar);
   $v('.st-cta').addEventListener('click', () => { if ((cta => cta.getAttribute('href') || '')($v('.st-cta')).startsWith('#')) fechar(); });
   // tocar = avançar/voltar; segurar = pausar; arrastar para baixo = fechar
   let toque = null;
-  dlg.addEventListener('pointerdown', e => { if (e.target.closest('.st-fechar,.st-cta')) return; toque = {x: e.clientX, y: e.clientY, t: performance.now()}; pausar(); });
+  dlg.addEventListener('pointerdown', e => { if (e.target.closest('.st-fechar,.st-cta,.st-som')) return; toque = {x: e.clientX, y: e.clientY, t: performance.now()}; pausar(); });
   dlg.addEventListener('pointerup', e => {
     if (!toque) return; const dy = e.clientY - toque.y, dx = e.clientX - toque.x, curto = performance.now() - toque.t < 260; toque = null;
     if (dy > 90 && Math.abs(dy) > Math.abs(dx)){ fechar(); return; }
@@ -341,16 +412,19 @@ function aplicarFotos(fotos, carregar){
     const f = fotos && fotos[s.id];
     if (!f){
       if (img.dataset.slotV){ const o = SRC_ORIG.get(img); img.src = o.src; img.alt = o.alt; delete img.dataset.slotV; }
+      videoNoLugar(img.parentElement, null);
       img.classList.remove('slot-carregando'); return;
     }
     if (s.id === 'abertura') img.setAttribute('data-sabor', '1');
-    if (img.dataset.slotV === String(f.v)) return;
+    if (img.dataset.slotV === String(f.v)){ videoNoLugar(img.parentElement, f.video, img.getAttribute('src')); return; }
+    if (!f.video) videoNoLugar(img.parentElement, null);
     img.classList.add('slot-carregando');
     const solta = setTimeout(() => img.classList.remove('slot-carregando'), 7000);
     (carregar ? carregar('site-foto-' + s.id, f.v) : Promise.resolve(null)).then(src => {
       if (!src) return;
       img.removeAttribute('srcset'); img.src = src; img.dataset.slotV = String(f.v);
       img.alt = 'Foto do Trindad’s Coffee · ' + s.nome;
+      videoNoLugar(img.parentElement, f.video, src);
     }).catch(() => {}).finally(() => { clearTimeout(solta); img.classList.remove('slot-carregando'); });
   });
 }

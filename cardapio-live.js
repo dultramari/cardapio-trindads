@@ -18,6 +18,8 @@ const g = name => { try { return (0, eval)(name); } catch (e) { return undefined
 
 let cupomAtivo = true;
 let BASE = null;
+let SITE_MOD = null;          // site-ao-vivo.js (vídeos, configurações do site)
+const VIDEOS = {};            // id do item do cardápio -> vídeo enviado pelo painel
 
 /* ---------- Novidade do topo, nota do Google, Natal e cupom ---------- */
 function aplicarConfig(c){
@@ -32,6 +34,7 @@ function aplicarConfig(c){
     if (n.extra != null) em('.novidade-extra', el => { el.hidden = !n.extra; el.innerHTML = '<span aria-hidden="true">+</span> ' + esc(n.extra); });
     if (n.selo != null) em('.novidade-selo', el => { el.hidden = !n.selo; el.innerHTML = esc(n.selo) + (n.seloSub ? '<i>' + esc(n.seloSub) + '</i>' : ''); });
     if (n.foto) em('.novidade-foto img', el => { if (el.getAttribute('src') !== n.foto) el.src = n.foto; el.alt = [n.titulo, n.destaque].filter(Boolean).join(' '); });
+    if (SITE_MOD) SITE_MOD.videoNoLugar(sec.querySelector('.novidade-foto'), n.video, n.foto || null);   // vídeo da novidade, por cima da foto
   }
   const gg = c.google;
   if (gg && gg.nota){
@@ -74,8 +77,10 @@ function aplicarCardapio(docs){
   if (!items || typeof setMenu !== 'function' || !tabs) return;
   if (!BASE) BASE = items.map(x => ({...x}));
   const ov = {}; docs.forEach(d => ov[d.id] = d);
+  Object.keys(VIDEOS).forEach(k => delete VIDEOS[k]);
   const novos = docs.filter(d => d.novo && !d.oculto).sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm)).map(d => {
     const key = 'fs_' + d.id; if (d.foto && fotos) fotos[key] = d.foto;
+    if (d.video) VIDEOS['fs-' + d.id] = d.video;
     return {id:'fs-' + d.id, category:d.categoria || 'doces', name:d.nome || '', price:d.preco || '', desc:d.desc || '', tag:'NOVIDADE · CARDÁPIO OFICIAL',
       detail:d.detalhe || d.desc || '', pair:'Consulte as experiências e harmonizações da casa.', img:d.foto ? key : '', esgotado:!!d.esgotado, novo:true};
   });
@@ -83,6 +88,7 @@ function aplicarCardapio(docs){
     const o = ov[b.id]; if (!o) return {...b};
     let img = b.img;
     if (o.foto && fotos){ img = 'ov_' + b.id; fotos[img] = o.foto; }   // foto nova do prato, enviada pelo painel
+    if (o.video) VIDEOS[String(b.id)] = o.video;
     return {...b, img, name:o.nome || b.name, price:o.preco || b.price, desc:o.desc != null ? o.desc : b.desc, detail:o.detalhe || b.detail, esgotado:!!o.esgotado};
   });
   items.length = 0;
@@ -91,6 +97,31 @@ function aplicarCardapio(docs){
   items.push(...base.filter(b => !ordem.includes(b.category)));
   const ativa = tabs.find(b => b.getAttribute('aria-selected') === 'true') || tabs[0];
   if (ativa) (window.setMenu || setMenu)(ativa);
+}
+
+/* ---------- Vídeo do prato: aparece no detalhe, no lugar da foto ---------- */
+function ligarVideoDoPrato(){
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-item]'); if (!t) return;
+    setTimeout(() => {
+      const fig = document.getElementById('detail-figure'), img = document.getElementById('detail-img'); if (!fig || !img) return;
+      let v = fig.querySelector('video.detail-video');
+      const vid = VIDEOS[t.dataset.item], url = vid && SITE_MOD && SITE_MOD.urlVideo(vid.url);
+      if (!url){ if (v){ v.pause(); v.remove(); } fig.classList.remove('com-video'); return; }
+      if (!v){
+        v = document.createElement('video'); v.className = 'detail-video';
+        v.controls = true; v.loop = true; v.muted = true; v.playsInline = true; ['playsinline', 'muted'].forEach(a => v.setAttribute(a, ''));
+        fig.insertBefore(v, img);
+      }
+      v.setAttribute('poster', img.getAttribute('src') || '');
+      if (v.getAttribute('src') !== url) v.src = url;
+      fig.classList.add('com-video'); fig.hidden = false;
+      const aguarda = document.getElementById('detail-awaiting'); if (aguarda) aguarda.hidden = true;
+      const p = v.play(); if (p) p.catch(() => {});
+    }, 40);
+  });
+  const dlg = document.getElementById('item-dialog');
+  if (dlg) dlg.addEventListener('close', () => dlg.querySelectorAll('video').forEach(v => v.pause()));
 }
 
 /* ---------- Mural de momentos (fotos aprovadas pelo dono) ---------- */
@@ -191,7 +222,7 @@ async function iniciar(){
   if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, {once:true}));
   envolverSetMenu();
   let site = null;
-  try { site = await import('./site-ao-vivo.js'); } catch (e) { console.warn('Configurações do site indisponíveis.', e); }
+  try { site = await import('./site-ao-vivo.js'); SITE_MOD = site; ligarVideoDoPrato(); } catch (e) { console.warn('Configurações do site indisponíveis.', e); }
   // aplica na hora o que veio do painel na última visita (sem esperar a internet)
   try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c){ if (c.config) aplicarConfig(c.config); if (c.cardapio) aplicarCardapio(c.cardapio); } } catch (e) {}
 

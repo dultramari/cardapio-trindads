@@ -10,6 +10,7 @@ Site do cardápio (`index.html`) em **trindads.com.br**, com o painel do dono em
 - `firebase-config.js`: mesmo projeto Firebase da Roda de Sabores (`roda-trindads`).
 - `firestore.rules`: regras completas (Roda + Cardápio). Cole inteiras no Firebase > Firestore > Regras.
 - `natal.css`: tema de Natal (ligado/desligado também pelo painel).
+- `storage.rules`: regras do Firebase Storage (vídeos). Cole inteiras no Firebase > Storage > Regras.
 - `site-ao-vivo.js`: aplica no site o que o dono muda na aba **Configurações do site** e na aba **Status** do painel (fotos trocadas, ordem e visibilidade das seções, textos, tópicos novos, galeria da Roda de Sabores e o status em bolinhas no topo).
 - `site-base.json`: textos originais de cada seção do `index.html`, usados pelo painel para mostrar e restaurar o original. Se mudar o texto direto no `index.html`, gere este arquivo de novo.
 - `fotos/originais/`: miniaturas das fotos originais do site, mostradas no painel.
@@ -23,3 +24,10 @@ Tudo fica na coleção `config` do Firestore, que o site já lia; **não precisa
 
 ## Login do painel
 Mesmo e-mail e senha do painel da Roda (Firebase Authentication, e-mail/senha). Os e-mails autorizados estão em `isOwner()` no `firestore.rules`.
+
+## Vídeos
+Onde o dono põe foto no painel (status, fotos do site, galeria da Roda, tópicos, pratos do cardápio e novidade), também pode pôr vídeo de até 1 minuto e 100 MB.
+- O arquivo vai para o Firebase Storage, na pasta `site/videos/`. O documento guarda `video: {url, path, dur}`, e a capa do vídeo (tirada no celular) fica no lugar da foto. Sem o vídeo, o site mostra a capa.
+- No site, os vídeos tocam sem som e em loop, só quando aparecem na tela. No status e na galeria da Roda, tocam em tela cheia com som. No prato, aparecem com controles no detalhe.
+- O Firebase Storage exige o plano Blaze (pago por uso, com cota gratuita). Antes de ativar, o painel avisa que os vídeos ainda não foram ligados; as fotos continuam funcionando.
+- Vídeo HEVC (padrão do iPhone) pode não abrir em alguns Android: o painel avisa antes de enviar.

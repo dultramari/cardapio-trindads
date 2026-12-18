@@ -168,7 +168,8 @@ label.mini,label.btn{cursor:pointer;display:inline-flex;align-items:center;justi
 .chk input{width:20px;height:20px;accent-color:var(--green)}
 .ih .nm em{color:var(--gold);font-family:var(--display);font-size:1.05em}
 .stp{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
-.stp img{flex:none;width:72px;height:128px;object-fit:cover;border-radius:10px;background:#E9E1D2}
+.stp img,.stp video{flex:none;width:72px;height:128px;object-fit:cover;border-radius:10px;background:#E9E1D2}
+.fc.vid{position:relative}.fc.vid::after{content:"▶";position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;background:rgba(25,93,68,.85);color:#E2BD72;display:grid;place-items:center;font-size:11px;pointer-events:none}
 .stg{font:600 1.15rem var(--display);color:var(--green);margin:16px 2px 8px}
 *{font-variant-numeric:lining-nums}
 </style>
@@ -256,8 +257,8 @@ function cfg(){ const c = CFG || {}; return { novidade:{...CFG_PADRAO.novidade, 
 function itens(){
   const base = BASE.map(b => { const o = OV[b.id] || {};
     return { id:b.id, base:b, novo:false, cat:b.category, nome:o.nome ?? b.name, preco:o.preco ?? b.price, desc:o.desc ?? b.desc, detalhe:o.detalhe ?? b.detail,
-      esgotado:!!o.esgotado, oculto:!!o.oculto, editado:!!(o.nome || o.preco || o.desc != null || o.detalhe || o.foto), temOv:!!OV[b.id], foto:o.foto || '' }; });
-  const novos = Object.entries(OV).filter(([, o]) => o.novo).map(([id, o]) => ({ id, base:null, novo:true, cat:o.categoria || 'doces', nome:o.nome || 'Prato sem nome', preco:o.preco || '', desc:o.desc || '', detalhe:o.detalhe || '', esgotado:!!o.esgotado, oculto:!!o.oculto, editado:false, temOv:true, foto:o.foto || '', criadoEm:ms(o.criadoEm) }));
+      esgotado:!!o.esgotado, oculto:!!o.oculto, editado:!!(o.nome || o.preco || o.desc != null || o.detalhe || o.foto), temOv:!!OV[b.id], foto:o.foto || '', video:o.video || null }; });
+  const novos = Object.entries(OV).filter(([, o]) => o.novo).map(([id, o]) => ({ id, base:null, novo:true, cat:o.categoria || 'doces', nome:o.nome || 'Prato sem nome', preco:o.preco || '', desc:o.desc || '', detalhe:o.detalhe || '', esgotado:!!o.esgotado, oculto:!!o.oculto, editado:false, temOv:true, foto:o.foto || '', video:o.video || null, criadoEm:ms(o.criadoEm) }));
   return [...novos.sort((a, b) => b.criadoEm - a.criadoEm), ...base];
 }
 const abertos = () => CUPONS.filter(c => !c.usado);
@@ -370,8 +371,9 @@ function vEditor(i){
     <label class="field">Nome<input name="nome" value="${esc(i.nome)}" maxlength="80"></label>
     <label class="field">Descrição curta (aparece na lista)<input name="desc" value="${esc(i.desc)}" maxlength="140"></label>
     <label class="field">Detalhe (aparece ao abrir o item)<textarea name="detalhe" maxlength="400">${esc(i.detalhe)}</textarea></label>
-    <div class="ph">${i.foto ? `<img src="${esc(i.foto)}" alt="">` : ''}<label class="field">${i.foto ? 'Trocar a foto do prato' : i.novo ? 'Foto do prato (opcional)' : 'Colocar uma foto da casa (opcional)'}<input name="foto" type="file" accept="image/*"></label></div>
-    ${i.foto ? `<label class="chk"><input type="checkbox" name="semfoto"> ${i.novo ? 'Tirar a foto deste prato' : 'Tirar esta foto e voltar à original'}</label>` : ''}
+    <div class="ph">${i.foto ? `<img src="${esc(i.foto)}" alt="">` : ''}<label class="field">${i.foto ? (i.video ? 'Trocar o vídeo do prato' : 'Trocar a foto do prato') : i.novo ? 'Foto ou vídeo do prato (opcional)' : 'Colocar uma foto ou vídeo da casa (opcional)'}<input name="foto" type="file" accept="${ACEITA}"></label></div>
+    ${i.video ? `<p class="hint">${marcaVideo(i.video)} O vídeo aparece quando o cliente abre o prato.</p>` : ''}
+    ${i.foto ? `<label class="chk"><input type="checkbox" name="semfoto"> ${i.novo ? (i.video ? 'Tirar o vídeo deste prato' : 'Tirar a foto deste prato') : (i.video ? 'Tirar este vídeo e voltar à original' : 'Tirar esta foto e voltar à original')}</label>` : ''}
     <div><div class="sw"><span><b>Esgotado hoje</b><small>O item continua no cardápio, com o aviso “Esgotado hoje”.</small></span><button type="button" class="switch red" role="switch" name="esgotado" aria-checked="${i.esgotado}" aria-label="Esgotado hoje"></button></div>
       <div class="sw"><span><b>Esconder do cardápio</b><small>Some do site até você mostrar de novo.</small></span><button type="button" class="switch" role="switch" name="oculto" aria-checked="${i.oculto}" aria-label="Esconder do cardápio"></button></div></div>
     <div class="acts"><button class="btn" type="submit">Salvar</button>
@@ -386,7 +388,7 @@ function vNovo(){
     <label class="field">Nome<input name="nome" maxlength="80" required></label>
     <label class="field">Descrição curta<input name="desc" maxlength="140"></label>
     <label class="field">Detalhe<textarea name="detalhe" maxlength="400"></textarea></label>
-    <label class="field">Foto do prato (opcional)<input name="foto" type="file" accept="image/*"></label>
+    <label class="field">Foto ou vídeo do prato (opcional)<input name="foto" type="file" accept="${ACEITA}"></label>
     <div class="bar" style="margin:0"><button class="btn" type="submit">Adicionar ao cardápio</button><button class="btn ghost" type="button" id="bCancNovo">Cancelar</button></div></form>`;
 }
 async function salvarItem(form){
@@ -399,9 +401,12 @@ async function salvarItem(form){
   try {
     if (i.novo){
       const d = {...OV[id], categoria: fd.get('categoria') || i.cat, preco: preco || '', nome: nome || i.nome, desc, detalhe, esgotado: sw('esgotado'), oculto: sw('oculto')};
-      const f = form.querySelector('[name=foto]')?.files?.[0]; if (f) d.foto = await comprimir(f, 900, .76, 280000);
-      else if (form.querySelector('[name=semfoto]')?.checked) delete d.foto;
+      const velho = OV[id]?.video, f = form.querySelector('[name=foto]')?.files?.[0];
+      if (f){ const m = await prepararMidia(f, {max: 900, q: .76, limite: 280000}); if (!m){ btn.disabled = false; return; }
+        d.foto = m.img; if (m.video) d.video = m.video; else delete d.video; }
+      else if (form.querySelector('[name=semfoto]')?.checked){ delete d.foto; delete d.video; }
       delete d.atualizadoEm; await api.setItem(id, d);
+      if (velho && (!d.video || d.video.path !== velho.path)) apagarVideo(velho);
     } else {
       const b = i.base, d = {};
       if (preco && preco !== b.price) d.preco = preco;
@@ -410,10 +415,12 @@ async function salvarItem(form){
       if (detalhe !== (b.detail || '')) d.detalhe = detalhe;
       if (sw('esgotado')) d.esgotado = true;
       if (sw('oculto')) d.oculto = true;
-      const f = form.querySelector('[name=foto]')?.files?.[0];
-      if (f) d.foto = await comprimir(f, 900, .76, 280000);
-      else if (OV[id]?.foto && !form.querySelector('[name=semfoto]')?.checked) d.foto = OV[id].foto;
+      const velho = OV[id]?.video, f = form.querySelector('[name=foto]')?.files?.[0];
+      if (f){ const m = await prepararMidia(f, {max: 900, q: .76, limite: 280000}); if (!m){ btn.disabled = false; return; }
+        d.foto = m.img; if (m.video) d.video = m.video; }
+      else if (OV[id]?.foto && !form.querySelector('[name=semfoto]')?.checked){ d.foto = OV[id].foto; if (velho) d.video = velho; }
       if (Object.keys(d).length) await api.setItem(id, d); else await api.delItem(id);
+      if (velho && (!d.video || d.video.path !== velho.path)) apagarVideo(velho);
     }
     aberto = null; toast('Salvo. O site já mostra a mudança.'); render();
   } catch(e){ console.error(e); btn.disabled = false; toast('Não deu para salvar. Tente de novo.'); }
@@ -469,7 +476,8 @@ function vDestaque(){
     <label class="field">Destaque extra (opcional, ex.: “Também com bola de sorvete”)<input name="extra" value="${esc(n.extra)}" maxlength="60"></label>
     <div class="row2"><label class="field">Selo da foto<input name="selo" value="${esc(n.selo)}" maxlength="12"></label>
       <label class="field">Selo, linha de baixo<input name="seloSub" value="${esc(n.seloSub)}" maxlength="16"></label></div>
-    <div class="ph"><img src="${esc(foto)}" alt="" id="fotoPrev"><label class="field">Trocar a foto (opcional)<input name="foto" type="file" accept="image/*" id="fotoIn"></label></div>
+    <div class="ph"><img src="${esc(foto)}" alt="" id="fotoPrev"><label class="field">Trocar a foto ou vídeo (opcional)<input name="foto" type="file" accept="${ACEITA}" id="fotoIn"></label></div>
+    ${n.video ? `<p class="hint">${marcaVideo(n.video)} O vídeo toca sozinho, sem som, no lugar da foto.</p>` : ''}
     <button class="btn" type="submit">Salvar a novidade</button>
   </form>
   <form class="card stack" id="fGoogle">
@@ -498,6 +506,61 @@ function atualizarPrevia(form){
   p.querySelector('b').innerHTML = esc(n.titulo) + ' <em>' + esc(n.destaque) + '</em>';
   p.querySelector('p').textContent = n.descricao;
 }
+
+/* ===== Vídeos: o arquivo vai para o Firebase Storage (pasta site/videos); a capa fica no lugar da foto ===== */
+const MAX_VIDEO_MB = 100, MAX_VIDEO_S = 60, ACEITA = 'image/*,video/*';
+const ehVideo = f => !!f && (/^video\//.test(f.type || '') || /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name || ''));
+const fmtDur = s => { s = Math.round(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const marcaVideo = v => v ? `<span class="pill st-gold">▶ Vídeo${v.dur ? ' · ' + fmtDur(v.dur) : ''}</span>` : '';
+function canvasJpeg(fonte, w, h, max, q, limite){
+  let lado = max, qual = q, out = '';
+  for (let k = 0; k < 6; k++){
+    const r = Math.min(1, lado / Math.max(w, h)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * r)); c.height = Math.max(1, Math.round(h * r));
+    c.getContext('2d').drawImage(fonte, 0, 0, c.width, c.height);
+    out = c.toDataURL('image/jpeg', qual); if (out.length <= limite) return out;
+    lado = Math.round(lado * .82); qual = Math.max(.55, qual - .06);
+  }
+  return out;
+}
+async function lerVideo(file, max, q, limite){
+  const url = URL.createObjectURL(file), v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto'; v.src = url;
+  const espera = (ev, ms) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error('tempo')), ms);
+    v.addEventListener(ev, () => { clearTimeout(t); ok(); }, {once: true}); v.addEventListener('error', () => { clearTimeout(t); no(new Error('erro')); }, {once: true}); });
+  try {
+    await espera('loadeddata', 20000);
+    const dur = isFinite(v.duration) ? v.duration : 0;
+    try { v.currentTime = Math.min(0.8, dur * 0.25); await espera('seeked', 6000); } catch (e) {}
+    const w = v.videoWidth, h = v.videoHeight; if (!w || !h) throw new Error('sem imagem');
+    const capa = canvasJpeg(v, w, h, max, q, limite), l = Math.min(w, h), c = document.createElement('canvas'); c.width = c.height = 160;
+    c.getContext('2d').drawImage(v, (w - l) / 2, (h - l) / 2, l, l, 0, 0, 160, 160);
+    return {capa, thumb: c.toDataURL('image/jpeg', .72), dur};
+  } finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }
+}
+async function ehHevc(file){   // vídeo HEVC (padrão do iPhone) não abre em alguns Android
+  const procura = async b => { const t = new Uint8Array(await b.arrayBuffer());
+    for (let i = 0; i < t.length - 3; i++) if (t[i] === 0x68 && ((t[i+1] === 0x76 && t[i+2] === 0x63) || (t[i+1] === 0x65 && t[i+2] === 0x76)) && t[i+3] === 0x31) return true; return false; };
+  const n = 4 * 1048576;
+  try { return (await procura(file.slice(0, n))) || (file.size > n && await procura(file.slice(Math.max(n, file.size - n)))); } catch (e) { return false; }
+}
+/* Foto: comprime. Vídeo: confere tamanho e duração, tira a capa e sobe o arquivo. Devolve null se não deu (já avisou). */
+async function prepararMidia(file, {max = 1200, q = .78, limite = 340000} = {}){
+  if (!ehVideo(file)) return {img: await comprimir(file, max, q, limite), thumb: null, video: null};
+  if (file.size > MAX_VIDEO_MB * 1048576){ toast(`Esse vídeo tem ${Math.round(file.size / 1048576)} MB. O limite é ${MAX_VIDEO_MB} MB: grave mais curto ou corte antes.`); return null; }
+  const hevc = await ehHevc(file);
+  if (hevc && !confirm('Este vídeo está no formato HEVC (padrão do iPhone) e pode não abrir em alguns celulares Android.\n\nPara evitar, no iPhone: Ajustes › Câmera › Formatos › “Mais Compatível”.\n\nEnviar mesmo assim?')) return null;
+  toast('Lendo o vídeo…');
+  let info; try { info = await lerVideo(file, max, q, limite); }
+  catch (e){ toast(hevc ? 'Este aparelho não abre vídeo HEVC. Envie pelo iPhone ou grave em “Mais Compatível”.' : 'Não consegui abrir esse vídeo. Tente outro (MP4 gravado no celular funciona melhor).'); return null; }
+  if (info.dur > MAX_VIDEO_S + 1){ toast(`Esse vídeo tem ${fmtDur(info.dur)}. O limite é 1 minuto: corte antes de enviar.`); return null; }
+  let up;
+  try { up = await api.subirVideo(file, p => toast(`Enviando o vídeo… ${p}%`)); }
+  catch (e){ console.error(e); const c = String((e && (e.code || e.message)) || '');
+    toast(/unauthorized|unknown|bucket|not-found|402|403|404|project/i.test(c) ? 'Os vídeos ainda não foram ligados no Firebase (falta ativar o Storage). As fotos continuam funcionando.' : 'Não deu para enviar o vídeo. Confira a internet e tente de novo.'); return null; }
+  return {img: info.capa, thumb: info.thumb, video: {url: up.url, path: up.path, dur: Math.round(info.dur * 10) / 10}};
+}
+const apagarVideo = v => { if (v && v.path) Promise.resolve().then(() => api.apagarVideo(v.path)).catch(() => {}); };
 
 /* ===== Aba: Configurações do site ===== */
 const SUBS = [['fotos','Fotos do site'],['roda','Galeria da Roda'],['secoes','Seções'],['topicos','Tópicos novos'],['textos','Textos']];
@@ -550,13 +613,13 @@ function vSiteFotos(){
   const fotos = S().fotos || {}, exemplos = SITEMOD.SLOTS.filter(s => s.exemplo), trocadas = exemplos.filter(s => fotos[s.id]).length;
   return `
   <div class="card"><h3>Fotos do site</h3>
-    <p class="sub">Troque as fotos de exemplo pelas fotos de verdade da casa. A foto nova entra no site na hora, e dá para voltar à original quando quiser.</p>
+    <p class="sub">Troque as fotos de exemplo pelas fotos de verdade da casa, ou por um vídeo curto (até 1 minuto). Entra no site na hora, e dá para voltar à original quando quiser.</p>
     <p class="sub" style="margin:0"><b>${trocadas} de ${exemplos.length}</b> fotos de exemplo já trocadas. A foto da novidade fica em <b>Destaque e avisos</b>; as fotos dos pratos, no <b>Cardápio</b>, dentro de cada item.</p></div>
   ${SITEMOD.SLOTS.map(s => { const f = fotos[s.id], src = f ? imgDe('site-foto-' + s.id) || './fotos/originais/' + s.id + '.jpg' : './fotos/originais/' + s.id + '.jpg';
-    const pill = f ? '<span class="pill st-ok">Foto nova</span>' : s.exemplo ? '<span class="pill st-wait">Foto de exemplo</span>' : '<span class="pill st-ok">Foto da casa</span>';
+    const pill = f ? (f.video ? marcaVideo(f.video) : '<span class="pill st-ok">Foto nova</span>') : s.exemplo ? '<span class="pill st-wait">Foto de exemplo</span>' : '<span class="pill st-ok">Foto da casa</span>';
     return `<div class="card slot"><img class="${s.formato === 'deitada' ? 'deitada' : ''}" src="${esc(src)}" alt="">
-      <div><b>${esc(s.nome)}</b> ${pill}<small>${esc(s.onde)} Fica melhor uma foto ${esc(s.formato)}.</small>
-        <div class="fa"><label class="mini up">${f ? 'Trocar de novo' : 'Trocar foto'}<input type="file" accept="image/*" data-slot-in="${s.id}" hidden></label>
+      <div><b>${esc(s.nome)}</b> ${pill}<small>${esc(s.onde)} Fica melhor ${s.formato === 'em pé' ? 'em pé' : 'deitada'}. Vídeo toca sozinho, sem som, em loop.</small>
+        <div class="fa"><label class="mini up">${f ? 'Trocar de novo' : 'Trocar foto ou vídeo'}<input type="file" accept="${ACEITA}" data-slot-in="${s.id}" hidden></label>
           ${f ? `<button class="mini" data-slot-orig="${s.id}">Voltar à original</button>` : ''}</div></div></div>`; }).join('')}`;
 }
 function vSiteRoda(){
@@ -565,10 +628,10 @@ function vSiteRoda(){
   <div class="card stack"><div><h3>Galeria da Roda de Sabores</h3><p class="sub" style="margin:0">Fotos das degustações e dos encontros da Roda. A galeria aparece no site, depois da galeria do espaço, assim que tiver a primeira foto.</p></div>
     <div><div class="sw"><span><b>Mostrar a galeria no site</b><small>${itens.length ? itens.length + (itens.length > 1 ? ' fotos na galeria.' : ' foto na galeria.') : 'Ainda sem fotos: a galeria só aparece depois da primeira.'}</small></span><button type="button" class="switch" role="switch" data-roda-cfg="ativo" aria-checked="${r.ativo !== false}" aria-label="Mostrar a galeria no site"></button></div>
       <div class="sw"><span><b>Botão “Fazer a Roda de Sabores”</b><small>Leva para roda.trindads.com.br. Deixe desligado enquanto a Roda estiver pausada.</small></span><button type="button" class="switch" role="switch" data-roda-cfg="botao" aria-checked="${!!r.botao}" aria-label="Botão Fazer a Roda de Sabores"></button></div></div>
-    <label class="btn gold big up">+ Adicionar fotos<input type="file" accept="image/*" multiple id="rodaIn" hidden></label>
-    <p class="hint">Dá para escolher várias fotos de uma vez. O título e o texto da galeria ficam na parte <b>Textos</b>.</p></div>
+    <label class="btn gold big up">+ Adicionar fotos ou vídeos<input type="file" accept="${ACEITA}" multiple id="rodaIn" hidden></label>
+    <p class="hint">Dá para escolher vários de uma vez. Vídeos de até 1 minuto: no site tocam sem som e, ao tocar, abrem em tela cheia com som. O título e o texto da galeria ficam na parte <b>Textos</b>.</p></div>
   ${itens.length ? `<div class="fg rg">${itens.map((x, i) => `
-    <div class="fc"><img src="${esc(imgDe('site-roda-' + x.id))}" alt="Foto ${i + 1} da galeria da Roda">
+    <div class="fc${x.video ? ' vid' : ''}"><img src="${esc(imgDe('site-roda-' + x.id))}" alt="${x.video ? 'Vídeo' : 'Foto'} ${i + 1} da galeria da Roda">
       <div class="fi"><input data-leg="${esc(x.id)}" value="${esc(x.legenda || '')}" maxlength="90" placeholder="Legenda" aria-label="Legenda da foto ${i + 1}">
         <div class="fa"><button class="mini" data-roda-mover="${esc(x.id)}" data-dir="-1" ${i ? '' : 'disabled'} aria-label="Mover para antes">←</button><button class="mini" data-roda-mover="${esc(x.id)}" data-dir="1" ${i < itens.length - 1 ? '' : 'disabled'} aria-label="Mover para depois">→</button>
           <button class="mini danger" data-roda-del="${esc(x.id)}">Apagar</button></div></div></div>`).join('')}</div>` : '<div class="empty">Nenhuma foto na galeria ainda.</div>'}`;
@@ -598,8 +661,9 @@ function vTopForm(id){
       <label class="field">Parte em dourado (opcional)<input name="destaque" value="${esc(t.destaque)}" maxlength="50" placeholder="Ex.: aos sábados."></label></div>
     <label class="field">Texto<textarea name="texto" maxlength="1500" rows="5">${esc(t.texto)}</textarea></label>
     <p class="hint">Para começar outro parágrafo, deixe uma linha em branco.</p>
-    <div class="ph">${foto ? `<img src="${esc(foto)}" alt="">` : ''}<label class="field">${foto ? 'Trocar a foto' : 'Foto (opcional)'}<input name="foto" type="file" accept="image/*"></label></div>
-    ${foto ? '<label class="chk"><input type="checkbox" name="semfoto"> Tirar a foto deste tópico</label>' : ''}
+    <div class="ph">${foto ? `<img src="${esc(foto)}" alt="">` : ''}<label class="field">${foto ? (t.video ? 'Trocar o vídeo' : 'Trocar a foto') : 'Foto ou vídeo (opcional)'}<input name="foto" type="file" accept="${ACEITA}"></label></div>
+    ${t.video ? `<p class="hint">${marcaVideo(t.video)} Toca sozinho, sem som, em loop.</p>` : ''}
+    ${foto ? `<label class="chk"><input type="checkbox" name="semfoto"> ${t.video ? 'Tirar o vídeo deste tópico' : 'Tirar a foto deste tópico'}</label>` : ''}
     <div class="row2"><label class="field">Cor do bloco<select name="visual"><option value="claro" ${t.visual !== 'verde' ? 'selected' : ''}>Claro (creme)</option><option value="verde" ${t.visual === 'verde' ? 'selected' : ''}>Verde</option></select></label>
       <label class="field">Lado da foto<select name="lado"><option value="esquerda" ${t.lado !== 'direita' ? 'selected' : ''}>Esquerda</option><option value="direita" ${t.lado === 'direita' ? 'selected' : ''}>Direita</option></select></label></div>
     <div class="row2"><label class="field">Texto do botão (opcional)<input name="botao" value="${esc(t.botao)}" maxlength="40" placeholder="Ex.: Reservar pelo WhatsApp"></label>
@@ -614,7 +678,7 @@ function vSiteTopicos(){
   ${topAberto === 'novo' ? vTopForm('novo') : '<button class="btn gold big" id="bTopNovo" style="margin-bottom:12px">+ Novo tópico</button>'}
   ${tops.length ? tops.map(([id, t]) => `<div class="it ${oc.has('topico-' + id) ? 'hid' : ''}">
       <div class="ih"><button data-top-ed="${esc(id)}" aria-expanded="${topAberto === id}"><span class="nm">${esc(t.titulo)}${t.destaque ? ' <em>' + esc(t.destaque) + '</em>' : ''}</span>
-        <span class="mt">${t.etiqueta ? esc(t.etiqueta) + ' · ' : ''}${t.visual === 'verde' ? 'Bloco verde' : 'Bloco claro'}${t.foto ? ' · com foto' : ''}${oc.has('topico-' + id) ? ' <span class="pill st-wait">Escondido</span>' : ''}</span></button>
+        <span class="mt">${t.etiqueta ? esc(t.etiqueta) + ' · ' : ''}${t.visual === 'verde' ? 'Bloco verde' : 'Bloco claro'}${t.video ? ' · com vídeo' : t.foto ? ' · com foto' : ''}${oc.has('topico-' + id) ? ' <span class="pill st-wait">Escondido</span>' : ''}</span></button>
         <span class="r"><button class="mini danger" data-top-del="${esc(id)}">Apagar</button></span></div>
       ${topAberto === id ? vTopForm(id) : ''}</div>`).join('') : (topAberto === 'novo' ? '' : '<div class="empty">Nenhum tópico novo ainda.</div>')}`;
 }
@@ -644,24 +708,27 @@ function vTxtForm(s){
 
 /* Ações da aba Site */
 async function trocarSlot(id, file){
-  if (ocupado) return; ocupado = true; toast('Preparando a foto…');
-  try { const img = await comprimir(file, 1400, .8, 420000), v = Date.now();
-    await api.setImg('site-foto-' + id, img, v);
-    await salvarSite(s => { s.fotos = {...(s.fotos || {}), [id]: {v}}; }, 'Foto trocada. O site já mostra a foto nova.'); render();
-  } catch (e){ console.error(e); toast('Não deu para enviar essa foto. Tente outra ou confira a internet.'); }
+  if (ocupado) return; ocupado = true; if (!ehVideo(file)) toast('Preparando a foto…');
+  try { const m = await prepararMidia(file, {max: 1400, q: .8, limite: 420000}); if (!m) return;
+    const v = Date.now(), velho = ((S().fotos || {})[id] || {}).video;
+    await api.setImg('site-foto-' + id, m.img, v);
+    await salvarSite(s => { s.fotos = {...(s.fotos || {}), [id]: m.video ? {v, video: m.video} : {v}}; }, m.video ? 'Vídeo no lugar. O site já mostra.' : 'Foto trocada. O site já mostra a foto nova.');
+    apagarVideo(velho); render();
+  } catch (e){ console.error(e); toast('Não deu para enviar esse arquivo. Tente outro ou confira a internet.'); }
   finally { ocupado = false; }
 }
 async function addRoda(files){
   if (ocupado || !files.length) return; ocupado = true; let n = 0;
   try {
     for (const f of files){
-      toast(`Enviando foto ${n + 1} de ${files.length}…`);
-      const img = await comprimir(f, 1200, .78, 340000), v = Date.now(), id = 'r' + v.toString(36) + Math.random().toString(36).slice(2, 5);
-      await api.setImg('site-roda-' + id, img, v);
-      await salvarSite(s => { s.roda = {ativo: true, ...(s.roda || {})}; s.roda.itens = [...(s.roda.itens || []), {id, v, legenda: ''}]; });
+      if (!ehVideo(f)) toast(`Enviando ${n + 1} de ${files.length}…`);
+      const m = await prepararMidia(f, {max: 1200, q: .78, limite: 340000}); if (!m) continue;
+      const v = Date.now(), id = 'r' + v.toString(36) + Math.random().toString(36).slice(2, 5);
+      await api.setImg('site-roda-' + id, m.img, v);
+      await salvarSite(s => { s.roda = {ativo: true, ...(s.roda || {})}; s.roda.itens = [...(s.roda.itens || []), m.video ? {id, v, legenda: '', video: m.video} : {id, v, legenda: ''}]; });
       n++;
     }
-    toast(n > 1 ? `${n} fotos na galeria da Roda.` : 'Foto na galeria da Roda.'); render();
+    if (n) toast(n > 1 ? `${n} itens na galeria da Roda.` : 'Pronto: já está na galeria da Roda.'); render();
   } catch (e){ console.error(e); toast(n ? `Entraram ${n} fotos; as outras não foram.` : 'Não deu para enviar. Confira a internet.'); render(); }
   finally { ocupado = false; }
 }
@@ -669,14 +736,14 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t || tab !== 'site') return;
   try {
     if (t.dataset.sub){ sub = t.dataset.sub; sujo = false; txtAberto = topAberto = null; render(); return; }
-    if (t.dataset.slotOrig){ if (!confirm('Voltar à foto original deste lugar?')) return; const id = t.dataset.slotOrig;
-      await salvarSite(s => { const f = {...(s.fotos || {})}; delete f[id]; s.fotos = f; }, 'Voltou a foto original.'); await api.delImg('site-foto-' + id); render(); return; }
+    if (t.dataset.slotOrig){ if (!confirm('Voltar à foto original deste lugar?')) return; const id = t.dataset.slotOrig, velho = ((S().fotos || {})[id] || {}).video;
+      await salvarSite(s => { const f = {...(s.fotos || {})}; delete f[id]; s.fotos = f; }, 'Voltou a foto original.'); await api.delImg('site-foto-' + id); apagarVideo(velho); render(); return; }
     if (t.dataset.rodaCfg){ const k = t.dataset.rodaCfg, on = t.getAttribute('aria-checked') !== 'true';
       await salvarSite(s => { s.roda = {...(s.roda || {}), [k]: on}; }, k === 'ativo' ? (on ? 'Galeria ligada no site.' : 'Galeria escondida do site.') : (on ? 'Botão da Roda ligado.' : 'Botão da Roda desligado.')); render(); return; }
     if (t.dataset.rodaMover){ const id = t.dataset.rodaMover, d = Number(t.dataset.dir);
       await salvarSite(s => { const it = [...((s.roda || {}).itens || [])], i = it.findIndex(x => x.id === id), j = i + d; if (i < 0 || j < 0 || j >= it.length) return; [it[i], it[j]] = [it[j], it[i]]; s.roda = {...s.roda, itens: it}; }); render(); return; }
-    if (t.dataset.rodaDel){ if (!confirm('Apagar esta foto da galeria da Roda?')) return; const id = t.dataset.rodaDel;
-      await salvarSite(s => { s.roda = {...(s.roda || {}), itens: ((s.roda || {}).itens || []).filter(x => x.id !== id)}; }, 'Foto apagada da galeria.'); await api.delImg('site-roda-' + id); render(); return; }
+    if (t.dataset.rodaDel){ if (!confirm('Apagar este item da galeria da Roda?')) return; const id = t.dataset.rodaDel, velho = (((S().roda || {}).itens || []).find(x => x.id === id) || {}).video;
+      await salvarSite(s => { s.roda = {...(s.roda || {}), itens: ((s.roda || {}).itens || []).filter(x => x.id !== id)}; }, 'Apagado da galeria.'); await api.delImg('site-roda-' + id); apagarVideo(velho); render(); return; }
     if (t.dataset.mover){ const ordem = ordemAtual(), i = ordem.indexOf(t.dataset.mover), j = i + Number(t.dataset.dir); if (i < 0 || j < 0 || j >= ordem.length) return;
       [ordem[i], ordem[j]] = [ordem[j], ordem[i]]; await salvarSite(s => { s.ordem = ordem; }); render(); return; }
     if (t.dataset.secVis){ const id = t.dataset.secVis, on = t.getAttribute('aria-checked') !== 'true';
@@ -685,7 +752,7 @@ document.addEventListener('click', async e => {
     if (t.id === 'bTopNovo'){ topAberto = 'novo'; sujo = false; render(); return; }
     if (t.hasAttribute('data-top-canc')){ topAberto = null; sujo = false; render(); return; }
     if (t.dataset.topEd){ topAberto = topAberto === t.dataset.topEd ? null : t.dataset.topEd; sujo = false; render(); return; }
-    if (t.dataset.topDel){ if (!confirm('Apagar este tópico do site?')) return; const id = t.dataset.topDel, tinhaFoto = !!((S().topicos || {})[id] || {}).foto;
+    if (t.dataset.topDel){ if (!confirm('Apagar este tópico do site?')) return; const id = t.dataset.topDel, tinhaFoto = !!((S().topicos || {})[id] || {}).foto; apagarVideo(((S().topicos || {})[id] || {}).video);
       await salvarSite(s => { const tp = {...(s.topicos || {})}; delete tp[id]; s.topicos = tp; s.ordem = (s.ordem || []).filter(x => x !== 'topico-' + id); s.ocultas = (s.ocultas || []).filter(x => x !== 'topico-' + id); }, 'Tópico apagado.');
       if (tinhaFoto) await api.delImg('site-topico-' + id); topAberto = null; render(); return; }
     if (t.dataset.txt){ txtAberto = txtAberto === t.dataset.txt ? null : t.dataset.txt; sujo = false; render(); if (txtAberto) document.getElementById('tx-' + txtAberto)?.scrollIntoView({block:'nearest'}); return; }
@@ -728,10 +795,12 @@ document.addEventListener('submit', async e => {
     const btn = f.querySelector('[type=submit]'); btn.disabled = true;
     try {
       const arq = fd.get('foto'), tirar = !!fd.get('semfoto');
-      if (arq && arq.size){ toast('Preparando a foto…'); const img = await comprimir(arq, 1200, .78, 340000), v = Date.now(); await api.setImg('site-topico-' + id, img, v); t.foto = v; }
-      else if (ant.foto && !tirar) t.foto = ant.foto;
+      if (arq && arq.size){ if (!ehVideo(arq)) toast('Preparando a foto…'); const m = await prepararMidia(arq, {max: 1200, q: .78, limite: 340000}); if (!m){ btn.disabled = false; return; }
+        const v = Date.now(); await api.setImg('site-topico-' + id, m.img, v); t.foto = v; if (m.video) t.video = m.video; }
+      else if (ant.foto && !tirar){ t.foto = ant.foto; if (ant.video) t.video = ant.video; }
       await salvarSite(s => { s.topicos = {...(s.topicos || {}), [id]: t}; }, novo ? 'Tópico criado. Já aparece no site, antes de “Como chegar”.' : 'Tópico salvo.');
       if (tirar && ant.foto && !(arq && arq.size)) await api.delImg('site-topico-' + id);
+      if (ant.video && (!t.video || t.video.path !== ant.video.path)) apagarVideo(ant.video);
       topAberto = null; render();
     } catch (err){ console.error(err); btn.disabled = false; toast('Não deu para salvar o tópico. Tente de novo.'); }
   }
@@ -754,7 +823,7 @@ async function limparStatus(){
   const agora = Date.now(), velhos = ((S().status || {}).itens || []).filter(x => x.expira && x.expira <= agora);
   if (!velhos.length) return;
   try { await salvarSite(s => { s.status = {...(s.status || {}), itens: ((s.status || {}).itens || []).filter(x => !(x.expira && x.expira <= agora))}; });
-    for (const x of velhos) await api.delImg('site-status-' + x.id); } catch (e){ console.warn('Limpeza do status:', e); }
+    for (const x of velhos){ await api.delImg('site-status-' + x.id); apagarVideo(x.video); } } catch (e){ console.warn('Limpeza do status:', e); }
 }
 function vStatus(){
   limparStatus();
@@ -763,8 +832,8 @@ function vStatus(){
   return `
   <form class="card stack" id="fStatus">
     <div><h3>Status do cardápio</h3><p class="sub" style="margin:0">Fotos rápidas do dia, como o status do Instagram. Aparecem em bolinhas no topo do cardápio; o cliente toca e vê em tela cheia.</p></div>
-    <label class="btn gold big up">${stFiles.length ? 'Escolher outras fotos' : '+ Escolher fotos'}<input type="file" accept="image/*" multiple id="stIn" hidden></label>
-    ${stPrev.length ? `<div class="stp">${stPrev.map(u => `<img src="${esc(u)}" alt="">`).join('')}</div><p class="hint">${stPrev.length} ${stPrev.length > 1 ? 'fotos escolhidas. Entram nessa ordem.' : 'foto escolhida.'} Fotos em pé ficam melhores.</p>` : '<p class="hint">Dá para escolher várias de uma vez. Fotos em pé ficam melhores.</p>'}
+    <label class="btn gold big up">${stFiles.length ? 'Escolher outros' : '+ Escolher fotos ou vídeos'}<input type="file" accept="${ACEITA}" multiple id="stIn" hidden></label>
+    ${stPrev.length ? `<div class="stp">${stPrev.map((u, k) => ehVideo(stFiles[k]) ? `<video src="${esc(u)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(u)}" alt="">`).join('')}</div><p class="hint">${stPrev.length} ${stPrev.length > 1 ? 'escolhidos. Entram nessa ordem.' : 'escolhido.'} Em pé fica melhor. Vídeos de até 1 minuto.</p>` : '<p class="hint">Dá para escolher vários de uma vez. Em pé fica melhor. Vídeos de até 1 minuto, com som.</p>'}
     <label class="field">Nome da bolinha<input name="grupo" list="stGrupos" value="${esc(grupos[0] || 'Hoje')}" maxlength="18" placeholder="Ex.: Hoje, Natal, Cardápio"></label>
     <datalist id="stGrupos">${[...new Set(['Hoje', ...grupos, 'Novidades', 'Bastidores'])].map(g => `<option value="${esc(g)}">`).join('')}</datalist>
     <label class="field">Legenda (opcional)<textarea name="legenda" rows="2" maxlength="160" placeholder="Ex.: Saiu do forno agora ☕"></textarea></label>
@@ -775,9 +844,9 @@ function vStatus(){
   </form>
   <div class="card"><h3>No ar agora</h3><p class="sub" style="margin:0">${ativos.length ? `${ativos.length} ${ativos.length > 1 ? 'fotos' : 'foto'} em ${Object.keys(porGrupo).length} ${Object.keys(porGrupo).length > 1 ? 'bolinhas' : 'bolinha'}.` : 'Nenhum status no ar. A faixa de bolinhas só aparece no site quando tiver status.'}</p></div>
   ${Object.entries(porGrupo).map(([g, its]) => `<h4 class="stg">${esc(g)}</h4><div class="fg">${its.map(x => `
-    <div class="fc"><img src="${esc(imgDe('site-status-' + x.id) || x.thumb)}" alt="" style="aspect-ratio:9/16">
+    <div class="fc${x.video ? ' vid' : ''}"><img src="${esc(imgDe('site-status-' + x.id) || x.thumb)}" alt="" style="aspect-ratio:9/16">
       <div class="fi"><input data-st-leg="${esc(x.id)}" value="${esc(x.legenda || '')}" maxlength="160" placeholder="Legenda" aria-label="Legenda do status">
-        <small>${restaStatus(x)}${x.botao ? ' · botão “' + esc(x.botao) + '”' : ''}</small>
+        <small>${x.video ? '▶ vídeo ' + fmtDur(x.video.dur) + ' · ' : ''}${restaStatus(x)}${x.botao ? ' · botão “' + esc(x.botao) + '”' : ''}</small>
         <div class="fa"><button class="mini danger" data-st-del="${esc(x.id)}">Apagar</button></div></div></div>`).join('')}</div>`).join('')}`;
 }
 document.addEventListener('change', async e => {
@@ -796,7 +865,8 @@ document.addEventListener('change', async e => {
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t || tab !== 'status' || !t.dataset.stDel) return;
   if (!confirm('Apagar este status?')) return; const id = t.dataset.stDel;
-  try { await salvarSite(s => { s.status = {...(s.status || {}), itens: ((s.status || {}).itens || []).filter(x => x.id !== id)}; }, 'Status apagado.'); await api.delImg('site-status-' + id); render(); }
+  const velho = (((S().status || {}).itens || []).find(x => x.id === id) || {}).video;
+  try { await salvarSite(s => { s.status = {...(s.status || {}), itens: ((s.status || {}).itens || []).filter(x => x.id !== id)}; }, 'Status apagado.'); await api.delImg('site-status-' + id); apagarVideo(velho); render(); }
   catch (err){ console.error(err); toast('Não deu para apagar. Tente de novo.'); }
 });
 document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#fStatus')) sujo = true; });
@@ -810,14 +880,17 @@ document.addEventListener('submit', async e => {
   ocupado = true; const btn = f.querySelector('[type=submit]'); btn.disabled = true; let n = 0;
   try {
     for (const file of stFiles){
-      toast(stFiles.length > 1 ? `Publicando ${n + 1} de ${stFiles.length}…` : 'Publicando…');
-      const img = await comprimir(file, 1280, .8, 380000), thumb = await miniatura(file), v = Date.now(), id = 's' + v.toString(36) + Math.random().toString(36).slice(2, 5);
-      await api.setImg('site-status-' + id, img, v);
-      await salvarSite(s => { s.status = {...(s.status || {})}; s.status.itens = [...(s.status.itens || []), {id, v, grupo, legenda, botao, link: link || '', thumb, criadoEm: v, expira: dur ? v + dur : 0}]; });
+      if (!ehVideo(file)) toast(stFiles.length > 1 ? `Publicando ${n + 1} de ${stFiles.length}…` : 'Publicando…');
+      const m = await prepararMidia(file, {max: 1280, q: .8, limite: 380000}); if (!m) continue;
+      const thumb = m.thumb || await miniatura(file), v = Date.now(), id = 's' + v.toString(36) + Math.random().toString(36).slice(2, 5);
+      await api.setImg('site-status-' + id, m.img, v);
+      const it = {id, v, grupo, legenda, botao, link: link || '', thumb, criadoEm: v, expira: dur ? v + dur : 0}; if (m.video) it.video = m.video;
+      await salvarSite(s => { s.status = {...(s.status || {})}; s.status.itens = [...(s.status.itens || []), it]; });
       n++;
     }
+    if (!n){ btn.disabled = false; return; }   // o motivo já apareceu no aviso
     stFiles = []; stPrev.forEach(u => URL.revokeObjectURL(u)); stPrev = []; sujo = false;
-    toast(n > 1 ? `${n} fotos no status. Já aparecem no cardápio.` : 'Status publicado. Já aparece no cardápio.'); render();
+    toast(n > 1 ? `${n} itens no status. Já aparecem no cardápio.` : 'Status publicado. Já aparece no cardápio.'); render();
   } catch (err){ console.error(err); sujo = false; toast(n ? `Entraram ${n}; as outras não foram. Tente de novo.` : 'Não deu para publicar. Confira a internet.'); render(); }
   finally { ocupado = false; }
 });
@@ -839,8 +912,8 @@ document.addEventListener('click', async e => {
   if (t.id === 'bLimpa'){ if (!confirm('Marcar todos os itens esgotados como disponíveis de novo?')) return;
     try { for (const i of itens().filter(x => x.esgotado)){ const o = {...OV[i.id]}; delete o.esgotado; delete o.atualizadoEm; if (!i.novo && !Object.keys(o).length) await api.delItem(i.id); else await api.setItem(i.id, o); } toast('Pronto: nada mais aparece como esgotado.'); }
     catch(err){ console.error(err); toast('Não deu para salvar tudo. Tente de novo.'); } return; }
-  if (t.dataset.orig){ if (!confirm('Voltar este item ao original do cardápio?')) return; try { await api.delItem(t.dataset.orig); aberto = null; toast('Item voltou ao original.'); } catch(err){ toast('Não deu para salvar.'); } return; }
-  if (t.dataset.apaga){ if (!confirm('Excluir este prato do cardápio?')) return; try { await api.delItem(t.dataset.apaga); aberto = null; toast('Prato excluído.'); } catch(err){ toast('Não deu para excluir.'); } return; }
+  if (t.dataset.orig){ if (!confirm('Voltar este item ao original do cardápio?')) return; try { const vv = OV[t.dataset.orig]?.video; await api.delItem(t.dataset.orig); apagarVideo(vv); aberto = null; toast('Item voltou ao original.'); } catch(err){ toast('Não deu para salvar.'); } return; }
+  if (t.dataset.apaga){ if (!confirm('Excluir este prato do cardápio?')) return; try { const vv = OV[t.dataset.apaga]?.video; await api.delItem(t.dataset.apaga); apagarVideo(vv); aberto = null; toast('Prato excluído.'); } catch(err){ toast('Não deu para excluir.'); } return; }
   if (t.dataset.ffoto){ fFoto = t.dataset.ffoto; render(); return; }
   if (t.dataset.foto){ mudarFoto(t.dataset.foto, t.dataset.st); return; }
   if (t.dataset.delfoto){ if (!confirm('Apagar esta foto de vez? O cupom dela continua valendo.')) return; try { await api.delFoto(t.dataset.delfoto); toast('Foto apagada.'); } catch(err){ toast('Não deu para apagar.'); } return; }
@@ -857,9 +930,10 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   if (e.target.id === 'fotoIn' && e.target.files[0]){
     const form = e.target.closest('form');
-    try { const foto = await comprimir(e.target.files[0], 1400, .8, 520000); rascunho = {...lerRascunho(form), foto};
-      $('#fotoPrev').src = foto; $('#prev img').src = foto; toast('Foto pronta. Toque em “Salvar a novidade”.'); }
-    catch(err){ toast('Não consegui abrir essa foto. Tente outra.'); }
+    try { const m = await prepararMidia(e.target.files[0], {max: 1400, q: .8, limite: 520000}); if (!m){ e.target.value = ''; return; }
+      rascunho = {...lerRascunho(form), foto: m.img, video: m.video || null};
+      $('#fotoPrev').src = m.img; $('#prev img').src = m.img; toast(m.video ? 'Vídeo pronto. Toque em “Salvar a novidade”.' : 'Foto pronta. Toque em “Salvar a novidade”.'); }
+    catch(err){ toast('Não consegui abrir esse arquivo. Tente outro.'); }
   }
 });
 document.addEventListener('submit', async e => {
@@ -874,14 +948,15 @@ document.addEventListener('submit', async e => {
     if (!nome || !preco){ toast('Preencha o nome e o preço.'); return; }
     const btn = f.querySelector('[type=submit]'); btn.disabled = true;
     try { const d = {novo:true, categoria:fd.get('categoria'), nome, preco, desc:String(fd.get('desc') || '').trim(), detalhe:String(fd.get('detalhe') || '').trim()};
-      const ft = fd.get('foto'); if (ft && ft.size) d.foto = await comprimir(ft, 900, .76, 280000);
+      const ft = fd.get('foto'); if (ft && ft.size){ const m = await prepararMidia(ft, {max: 900, q: .76, limite: 280000}); if (!m){ btn.disabled = false; return; } d.foto = m.img; if (m.video) d.video = m.video; }
       await api.addItem(d); novoAberto = false; cat = d.categoria; q = ''; toast('Prato adicionado. Já aparece no site.'); render();
     } catch(err){ console.error(err); btn.disabled = false; toast('Não deu para adicionar. Tente de novo.'); }
     return; }
   if (f.id === 'fDest'){
     const n = lerRascunho(f); if (!n.titulo){ toast('Escreva o nome do prato.'); return; }
     const btn = f.querySelector('[type=submit]'); btn.disabled = true;
-    try { await api.saveCfg({novidade:n}); rascunho = null; toast('Novidade salva. O site já mostra.'); render(); }
+    try { const velho = cfg().novidade.video; await api.saveCfg({novidade:n}); rascunho = null; toast('Novidade salva. O site já mostra.');
+      if (velho && (!n.video || n.video.path !== velho.path)) apagarVideo(velho); render(); }
     catch(err){ console.error(err); btn.disabled = false; toast('Não deu para salvar. A foto pode ser grande demais.'); }
     return; }
   if (f.id === 'fGoogle'){
@@ -910,6 +985,8 @@ async function boot(){
     const A = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
     const F = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
     const app = initializeApp(cfgFb), auth = A.getAuth(app), db = F.getFirestore(app);
+    let SG = null, storage = null;   // Firebase Storage, só para os vídeos
+    const armazem = async () => { if (!SG){ SG = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-storage.js`); storage = SG.getStorage(app); } return SG; };
     const now = () => F.serverTimestamp();
     let unsub = [];
     api = {
@@ -930,7 +1007,16 @@ async function boot(){
       saveCfg: d => F.setDoc(F.doc(db, 'config', 'cardapio'), {...d, atualizadoEm: now()}, {merge: true}),
       saveSite: d => F.setDoc(F.doc(db, 'config', 'site'), {...d, atualizadoEm: now()}),
       setImg: (id, img, v) => F.setDoc(F.doc(db, 'config', id), {img, v, em: now()}),
-      delImg: id => F.deleteDoc(F.doc(db, 'config', id))
+      delImg: id => F.deleteDoc(F.doc(db, 'config', id)),
+      subirVideo: async (file, prog) => { await armazem();
+        const ext = ((file.name || '').match(/\.(\w{2,4})$/) || [0, 'mp4'])[1].toLowerCase();
+        const path = `site/videos/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+        return new Promise((ok, no) => {
+          const tarefa = SG.uploadBytesResumable(SG.ref(storage, path), file, {contentType: file.type || 'video/mp4', cacheControl: 'public, max-age=31536000'});
+          tarefa.on('state_changed', s => prog && prog(Math.round(s.bytesTransferred / Math.max(1, s.totalBytes) * 100)), no,
+            async () => { try { ok({url: await SG.getDownloadURL(tarefa.snapshot.ref), path}); } catch (e) { no(e); } });
+        }); },
+      apagarVideo: async path => { await armazem(); return SG.deleteObject(SG.ref(storage, path)); }
     };
     A.onAuthStateChanged(auth, u => {
       unsub.forEach(f => f()); unsub = [];
@@ -985,7 +1071,9 @@ function startDemo(){
     saveCfg: async d => { CFG = {...(CFG || {}), ...d, novidade:{...(CFG?.novidade || {}), ...(d.novidade || {})}, google:{...(CFG?.google || {}), ...(d.google || {})}, cupom:{...(CFG?.cupom || {}), ...(d.cupom || {})}}; render(); },
     saveSite: async d => { SITE = JSON.parse(JSON.stringify(d)); render(); },
     setImg: async (id, img, v) => { if (IMGV[id]) URL.revokeObjectURL(IMGV[id].url); IMGV[id] = {v, url: dataParaUrl(img)}; },
-    delImg: async id => { if (IMGV[id]){ URL.revokeObjectURL(IMGV[id].url); delete IMGV[id]; } render(); }
+    delImg: async id => { if (IMGV[id]){ URL.revokeObjectURL(IMGV[id].url); delete IMGV[id]; } render(); },
+    subirVideo: async (file, prog) => { prog && prog(100); return {url: URL.createObjectURL(file), path: 'demo/' + (file.name || 'video')}; },
+    apagarVideo: async () => {}
   };
   SITE = {};
   showApp();
