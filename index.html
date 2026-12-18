@@ -270,6 +270,18 @@ html body img[data-slot-v]{position:absolute!important;inset:0!important;top:0!i
 .hh-txt em{font-style:normal;font-size:12px;line-height:1.35;color:var(--muted)}
 .hh-seta{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid rgba(184,134,46,.6);color:var(--green);font-style:normal;font-size:14px}
 @media(max-width:760px){.hero-historia{max-width:none;margin-top:14px}.hh-txt b{font-size:20px}}
+/* Vídeos enviados pelo painel: ficam por cima da capa, mudos e em loop */
+.midia-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;pointer-events:none;background:transparent}
+.topico-foto{position:relative}
+.rg-card figcaption{z-index:2}
+.rg-card.tem-video::after{content:"▶";position:absolute;top:14px;right:14px;z-index:3;width:34px;height:34px;border-radius:50%;background:rgba(16,40,30,.55);color:#fbf3e4;display:grid;place-items:center;font-size:12px;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.vid-view{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#0c0c0b;overflow:hidden}
+.vid-view[open]{display:grid;place-items:center}
+.vid-view::backdrop{background:#0c0c0b}
+.vid-view video{width:100%;height:100%;object-fit:contain;background:#0c0c0b}
+.vid-view .st-fechar{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:8px;z-index:2}
+#item-dialog .detail-video{display:block;width:100%;max-height:74vh;background:#111}
+html body #item-dialog .menu-detail-figure.com-video img{display:none!important}
 /* Status, como o do Instagram */
 #status[hidden]{display:none!important}
 .status-bar{border-bottom:1px solid var(--border);background:var(--cream)}
@@ -302,6 +314,12 @@ html.st-aberto,html.st-aberto body{overflow:hidden}
 .st-legenda p{font:italic 21px/1.35 Georgia,serif;margin:0 0 16px;text-shadow:0 1px 6px rgba(0,0,0,.45);white-space:pre-line}
 .st-cta{pointer-events:auto;display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 20px;border-radius:99px;background:#fbf3e4;color:var(--green);font-size:13px;font-weight:700;letter-spacing:.3px;text-decoration:none}
 .st-cta[hidden]{display:none}
+.st-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.st-video[hidden],.st-som[hidden]{display:none}
+.st-som{margin-left:auto;width:46px;height:46px;border:0;background:none;color:#fff;font-size:19px;cursor:pointer}
+.st-som:not([hidden])+.st-fechar{margin-left:0}
+.sb-anel{position:relative}
+.sb-play{position:absolute;right:-1px;bottom:-1px;width:22px;height:22px;border-radius:50%;background:var(--green);color:#e2bd72;border:2px solid var(--cream);display:grid;place-items:center;font-size:8px;font-style:normal;padding-left:1px}
 @media(min-width:700px){.st-palco{border-radius:14px;height:calc(100% - 40px);margin-top:20px}}
 @media(max-width:760px){
 .topico-inner{grid-template-columns:minmax(0,1fr);gap:30px}

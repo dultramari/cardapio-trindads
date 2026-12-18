@@ -1,0 +1,22 @@
+rules_version = '2';
+
+// Regras do Firebase Storage (vídeos do painel da Trindad's).
+// Cole inteiras no Firebase > Storage > Regras e toque em Publicar.
+// Os e-mails são os mesmos do isOwner() do firestore.rules.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email in ['comercial@trindadscoffee.br', 'd.ultramari.b@gmail.com', 'adm@trindads.com.br'];
+    }
+
+    // Vídeos do site: qualquer pessoa assiste; só o dono envia ou apaga (até 100 MB, só vídeo).
+    match /site/{caminho=**} {
+      allow read: if true;
+      allow create, update: if isOwner()
+        && request.resource.size < 100 * 1024 * 1024
+        && request.resource.contentType.matches('video/.*');
+      allow delete: if isOwner();
+    }
+  }
+}
