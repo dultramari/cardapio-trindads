@@ -31,3 +31,5 @@ Onde o dono põe foto no painel (status, fotos do site, galeria da Roda, tópico
 - No site, os vídeos tocam sem som e em loop, só quando aparecem na tela. No status e na galeria da Roda, tocam em tela cheia com som. No prato, aparecem com controles no detalhe.
 - O Firebase Storage exige o plano Blaze (pago por uso, com cota gratuita). Antes de ativar, o painel avisa que os vídeos ainda não foram ligados; as fotos continuam funcionando.
 - Vídeo HEVC (padrão do iPhone) pode não abrir em alguns Android: o painel avisa antes de enviar.
+- Mural "Momentos à mesa": o cliente também pode mandar vídeo de até 30 segundos (ganha o cupom igual). O arquivo vai para `clientes/<uid>/` no Storage e a dona aprova na aba Fotos. A dona também publica foto ou vídeo direto no mural (documento `mural/*` com `casa: true`), sem aprovação.
+- Para o vídeo do cliente funcionar, as regras do Firestore (`fotos` aceita `video` e `hevc`) e do Storage (pasta `clientes/`) precisam estar publicadas.

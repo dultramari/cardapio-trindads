@@ -99,6 +99,13 @@ function aplicarCardapio(docs){
   if (ativa) (window.setMenu || setMenu)(ativa);
 }
 
+/* ---------- Vídeo do mural: toca sem som no card; ao tocar, abre em tela cheia com som ---------- */
+function ligarVideoDoMural(){
+  const abrir = card => { const v = card.querySelector('video.midia-video'); if (v && SITE_MOD) SITE_MOD.abrirVideo(v.getAttribute('src'), v.getAttribute('poster'), card.querySelector('strong')?.textContent || 'Momento à mesa'); };
+  document.addEventListener('click', e => { const c = e.target.closest('.social-card.tem-video'); if (c) abrir(c); });
+  document.addEventListener('keydown', e => { const c = e.target.closest && e.target.closest('.social-card.tem-video'); if (c && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); abrir(c); } });
+}
+
 /* ---------- Vídeo do prato: aparece no detalhe, no lugar da foto ---------- */
 function ligarVideoDoPrato(){
   document.addEventListener('click', e => {
@@ -137,9 +144,12 @@ function aplicarMural(lista){
     const fig = document.createElement('figure');
     fig.className = 'social-card do-cliente' + (i % 2 ? ' social-card-second' : '');
     const quando = f.em ? ' · ' + new Date(ms(f.em)).toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit'}) : '';
+    const temVideo = !!(f.video && SITE_MOD && SITE_MOD.urlVideo(f.video.url));
+    if (temVideo){ fig.classList.add('tem-video'); fig.tabIndex = 0; fig.setAttribute('role', 'button'); fig.setAttribute('aria-label', 'Ver o vídeo: ' + (curta(f.legenda) || 'um momento à mesa')); }
     fig.innerHTML = `<div class="photo natural-photo"><img alt="${esc(f.legenda ? 'Momento de cliente: ' + curta(f.legenda) : 'Momento enviado por cliente da Trindad’s')}" loading="lazy" src="${esc(f.img)}"></div>`
-      + `<figcaption><span aria-hidden="true" class="social-avatar">✦</span><span><strong>${esc(curta(f.legenda) || 'Um momento à mesa')}</strong><small>Enviado por um cliente${quando}</small></span></figcaption>`;
+      + `<figcaption><span aria-hidden="true" class="social-avatar">✦</span><span><strong>${esc(curta(f.legenda) || 'Um momento à mesa')}</strong><small>${f.casa ? 'Trindad’s Coffee' : 'Enviado por um cliente'}${quando}</small></span></figcaption>`;
     grid.insertBefore(fig, grid.firstChild);
+    if (temVideo) SITE_MOD.videoNoLugar(fig.querySelector('.photo'), f.video, f.img);
   });
   grid.classList.toggle('mural-vivo', fotos.length > 0);
 }
@@ -170,7 +180,35 @@ function lerCupom(){ try { return JSON.parse(localStorage.getItem(CUPOM_SALVO) |
 function statusEnvio(txt){
   const p = document.getElementById('share-status'); if (p) p.textContent = txt;
 }
-function ligarEnvio(db, F, auth, A){
+/* Vídeo do cliente: capa tirada no celular + arquivo no Firebase Storage (pasta clientes/<uid>) */
+const ehVideo = f => !!f && (/^video\//.test(f.type || '') || /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name || ''));
+async function capaDoVideo(file){
+  const url = URL.createObjectURL(file), v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto'; v.src = url;
+  const espera = (ev, ms) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error('tempo')), ms);
+    v.addEventListener(ev, () => { clearTimeout(t); ok(); }, {once: true}); v.addEventListener('error', () => { clearTimeout(t); no(new Error('erro')); }, {once: true}); });
+  const desenha = (fonte, w, h) => { let lado = 720, q = .72, out = '';
+    for (let k = 0; k < 6; k++){ const r = Math.min(1, lado / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * r); c.height = Math.round(h * r);
+      const g = c.getContext('2d'); if (fonte) g.drawImage(fonte, 0, 0, c.width, c.height); else { g.fillStyle = '#195d44'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#e2bd72'; g.font = `${Math.round(c.width / 5)}px Georgia`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('▶', c.width / 2, c.height / 2); }
+      out = c.toDataURL('image/jpeg', q); if (out.length <= 260000) return out; lado = Math.round(lado * .82); q = Math.max(.55, q - .06); }
+    return out; };
+  try {
+    await espera('loadedmetadata', 15000);
+    const dur = isFinite(v.duration) ? v.duration : 0;
+    try { await espera('loadeddata', 8000); v.currentTime = Math.min(0.8, dur * 0.25); await espera('seeked', 5000); } catch (e) {}
+    const w = v.videoWidth, h = v.videoHeight;
+    return {dur, capa: w && h ? desenha(v, w, h) : desenha(null, 540, 720)};
+  } catch (e) { return {dur: 0, capa: desenha(null, 540, 720), semLeitura: true}; }
+  finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }
+}
+async function ehHevc(file){
+  const procura = async b => { const t = new Uint8Array(await b.arrayBuffer());
+    for (let i = 0; i < t.length - 3; i++) if (t[i] === 0x68 && ((t[i+1] === 0x76 && t[i+2] === 0x63) || (t[i+1] === 0x65 && t[i+2] === 0x76)) && t[i+3] === 0x31) return true; return false; };
+  const n = 4 * 1048576;
+  try { return (await procura(file.slice(0, n))) || (file.size > n && await procura(file.slice(Math.max(n, file.size - n)))); } catch (e) { return false; }
+}
+
+function ligarEnvio(db, F, auth, A, app){
   const form = document.getElementById('share-form'), input = document.getElementById('moment-photo');
   if (!form || !input) return;
   const botao = form.querySelector('[type=submit]'), rotulo = botao ? botao.innerHTML : '';
@@ -187,14 +225,32 @@ function ligarEnvio(db, F, auth, A){
   });
   window.trindadsEnvioPronto = true;
   async function enviar(file, legenda){
-    enviando = true; if (botao){ botao.disabled = true; botao.textContent = 'Enviando sua foto…'; }
-    statusEnvio('Enviando sua foto para o mural…');
+    const video = ehVideo(file), rot = botao ? botao.innerHTML : rotulo;
+    enviando = true; if (botao){ botao.disabled = true; botao.textContent = video ? 'Enviando seu vídeo…' : 'Enviando sua foto…'; }
+    statusEnvio(video ? 'Preparando seu vídeo…' : 'Enviando sua foto para o mural…');
     try {
       if (!auth.currentUser) await A.signInAnonymously(auth);
       const uid = auth.currentUser.uid;
-      const img = await comprimir(file);
+      const dados = {uid, legenda:String(legenda).trim().slice(0, 300), status:'pendente', criadoEm:F.serverTimestamp()};
+      if (video){
+        const info = await capaDoVideo(file);
+        if (info.dur > 31){ statusEnvio('Seu vídeo passa de 30 segundos. Corte e envie de novo.'); return; }
+        if (file.size > 60 * 1048576){ statusEnvio('Esse vídeo é grande demais. Envie um vídeo de até 30 segundos.'); return; }
+        let up;
+        try {
+          const SG = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-storage.js`), st = SG.getStorage(app);
+          const ext = ((file.name || '').match(/\.(\w{2,4})$/) || [0, 'mp4'])[1].toLowerCase(), path = `clientes/${uid}/${Date.now().toString(36)}.${ext}`;
+          up = await new Promise((ok, no) => {
+            const tarefa = SG.uploadBytesResumable(SG.ref(st, path), file, {contentType: file.type || 'video/mp4', cacheControl: 'public, max-age=31536000'});
+            tarefa.on('state_changed', s => statusEnvio(`Enviando seu vídeo… ${Math.round(s.bytesTransferred / Math.max(1, s.totalBytes) * 100)}%`), no,
+              async () => { try { ok({url: await SG.getDownloadURL(tarefa.snapshot.ref), path}); } catch (e) { no(e); } });
+          });
+        } catch (e){ console.error(e); statusEnvio('Por enquanto, o envio de vídeo não está disponível. Envie uma foto do seu momento.'); return; }
+        dados.img = info.capa; dados.video = {url: up.url, path: up.path, dur: Math.round((info.dur || 0) * 10) / 10};
+        if (await ehHevc(file)) dados.hevc = true;
+      } else dados.img = await comprimir(file);
       const ref = F.doc(F.collection(db, 'fotos'));
-      await F.setDoc(ref, {uid, img, legenda:String(legenda).trim().slice(0, 300), status:'pendente', criadoEm:F.serverTimestamp()});
+      await F.setDoc(ref, dados);
       if (cupomAtivo){
         let codigo = null, erro = null;
         for (let k = 0; k < 4 && !codigo; k++){
@@ -207,10 +263,10 @@ function ligarEnvio(db, F, auth, A){
         try { localStorage.setItem(CUPOM_SALVO, JSON.stringify(dados)); } catch (e) {}
         window.trindadsCupom && window.trindadsCupom.mostrar(dados);
       }
-      statusEnvio('Foto enviada! Ela aparece no mural assim que a casa aprovar.');
+      statusEnvio(video ? 'Vídeo enviado! Ele aparece no mural assim que a casa aprovar.' : 'Foto enviada! Ela aparece no mural assim que a casa aprovar.');
     } catch (e){
-      console.error(e); statusEnvio('Não foi possível enviar sua foto agora. Confira a internet e tente de novo.');
-    } finally { enviando = false; if (botao){ botao.disabled = false; botao.innerHTML = rotulo; } }
+      console.error(e); statusEnvio(video ? 'Não foi possível enviar seu vídeo agora. Confira a internet e tente de novo.' : 'Não foi possível enviar sua foto agora. Confira a internet e tente de novo.');
+    } finally { enviando = false; if (botao){ botao.disabled = false; botao.innerHTML = rot; } }
   }
 }
 
@@ -222,7 +278,7 @@ async function iniciar(){
   if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, {once:true}));
   envolverSetMenu();
   let site = null;
-  try { site = await import('./site-ao-vivo.js'); SITE_MOD = site; ligarVideoDoPrato(); } catch (e) { console.warn('Configurações do site indisponíveis.', e); }
+  try { site = await import('./site-ao-vivo.js'); SITE_MOD = site; ligarVideoDoPrato(); ligarVideoDoMural(); } catch (e) { console.warn('Configurações do site indisponíveis.', e); }
   // aplica na hora o que veio do painel na última visita (sem esperar a internet)
   try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c){ if (c.config) aplicarConfig(c.config); if (c.cardapio) aplicarCardapio(c.cardapio); } } catch (e) {}
 
@@ -252,6 +308,6 @@ async function iniciar(){
     aplicarCardapio(docs); guardar('cardapio', docs.map(d => { const {foto, ...resto} = d; return resto; }));
   }, aviso);
   F.onSnapshot(F.query(F.collection(db, 'mural'), F.limit(40)), s => aplicarMural(s.docs.map(d => ({id:d.id, ...d.data()}))), aviso);
-  ligarEnvio(db, F, auth, A);
+  ligarEnvio(db, F, auth, A, app);
 }
 iniciar();
