@@ -248,7 +248,8 @@ async function comprimir(file, max = 1200, q = .78, limite = 600000){
 }
 
 /* ===== Estado ===== */
-let BASE = [], OV = {}, CUPONS = [], FOTOS = [], CFG = null, api = null;
+let BASE = [], OV = {}, CUPONS = [], FOTOS = [], MURAL = [], CFG = null, api = null;
+let muralArq = null, muralPrev = '';
 let SITE = null, IMGV = {}, SITEMOD = null, SB = null, sub = 'fotos', txtAberto = null, topAberto = null, sujo = false, ocupado = false;
 let tab = 'cupons', cat = 'cafes', q = '', fCup = 'abertos', fFoto = 'pendente', aberto = null, novoAberto = false, conferido = null, rascunho = null;
 
@@ -266,7 +267,7 @@ const pendentes = () => FOTOS.filter(f => f.status === 'pendente');
 
 /* ===== Render geral ===== */
 function render(forcar){
-  if ((tab === 'site' || tab === 'status') && sujo && !forcar) return;   // não apaga o que a dona está digitando
+  if ((tab === 'site' || tab === 'status' || tab === 'fotos') && sujo && !forcar) return;   // não apaga o que a dona está digitando
   const its = itens(), esg = its.filter(i => i.esgotado).length;
   $('#kpis').innerHTML = `
     <button class="kpi" data-go="cupons"><b>${abertos().length}</b><span>cupons em aberto</span></button>
@@ -439,24 +440,38 @@ function vFotos(){
   const n = s => FOTOS.filter(f => f.status === s).length;
   const lista = FOTOS.filter(f => f.status === fFoto);
   const cupDe = id => CUPONS.find(c => c.fotoId === id);
+  const daCasa = MURAL.filter(m => m.casa);
   return `
-  <div class="card"><h3>Fotos dos clientes</h3><p class="sub" style="margin:0">Quem envia uma foto pela galeria do site ganha o cupom de 10%. A foto só aparece no mural do site depois que você aprovar.</p></div>
+  <div class="card"><h3>Fotos e vídeos dos clientes</h3><p class="sub" style="margin:0">Quem envia uma foto ou um vídeo pela galeria do site ganha o cupom de 10%. Só aparece no mural do site depois que você aprovar.</p></div>
+  <form class="card stack" id="fMural">
+    <div><h3>Publicar no mural</h3><p class="sub" style="margin:0">Uma foto ou um vídeo da casa, direto no mural “Momentos à mesa”, sem precisar aprovar.</p></div>
+    <label class="btn gold big up">${muralArq ? 'Escolher outro' : '+ Escolher foto ou vídeo'}<input type="file" accept="${ACEITA}" id="muralIn" hidden></label>
+    ${muralArq ? `<div class="stp">${ehVideo(muralArq) ? `<video src="${esc(muralPrev)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(muralPrev)}" alt="">`}</div>` : '<p class="hint">Vídeo de até 1 minuto. No site ele toca sem som; ao tocar, abre em tela cheia com som.</p>'}
+    <label class="field">Legenda (opcional)<input name="legenda" maxlength="120" placeholder="Ex.: Fornada de croissants saindo agora"></label>
+    <button class="btn big" type="submit" ${muralArq ? '' : 'disabled'}>Publicar no mural</button>
+  </form>
   <div class="chips" style="margin-bottom:12px">
     <button data-ffoto="pendente" aria-pressed="${fFoto === 'pendente'}">Aguardando (${n('pendente')})</button>
-    <button data-ffoto="aprovada" aria-pressed="${fFoto === 'aprovada'}">No mural (${n('aprovada')})</button>
+    <button data-ffoto="aprovada" aria-pressed="${fFoto === 'aprovada'}">No mural (${n('aprovada') + daCasa.length})</button>
     <button data-ffoto="recusada" aria-pressed="${fFoto === 'recusada'}">Recusadas (${n('recusada')})</button>
   </div>
+  ${fFoto === 'aprovada' && daCasa.length ? `<h4 class="stg">Da casa</h4><div class="fg">${daCasa.map(m => `
+    <div class="fc${m.video ? ' vid' : ''}"><img src="${esc(m.img)}" alt="${m.video ? 'Vídeo' : 'Foto'} da casa no mural" loading="lazy">
+      <div class="fi">${m.legenda ? `<p>“${esc(m.legenda)}”</p>` : ''}<small>Publicado em ${fmt(ms(m.em))}${m.video ? ' · ▶ vídeo ' + fmtDur(m.video.dur) : ''}</small>
+        <div class="fa">${m.video ? `<a class="mini" href="${esc(m.video.url)}" target="_blank" rel="noopener">Ver vídeo ▶</a>` : ''}<button class="mini danger" data-mural-del="${esc(m.id)}">Tirar do mural</button></div></div></div>`).join('')}</div><h4 class="stg">Dos clientes</h4>` : ''}
   ${lista.length ? `<div class="fg">${lista.map(f => { const c = cupDe(f.id); return `
-    <div class="fc"><img src="${esc(f.img)}" alt="Foto enviada por cliente" loading="lazy">
-      <div class="fi">${f.legenda ? `<p>“${esc(f.legenda)}”</p>` : ''}<small>Enviada em ${fmt(ms(f.criadoEm))}${c ? ' · cupom ' + esc(c.codigo) + (c.usado ? ' (usado)' : '') : ''}</small>
-        <div class="fa">${f.status !== 'aprovada' ? `<button class="mini" data-foto="${esc(f.id)}" data-st="aprovada">Aprovar</button>` : `<button class="mini" data-foto="${esc(f.id)}" data-st="pendente">Tirar do mural</button>`}
+    <div class="fc${f.video ? ' vid' : ''}"><img src="${esc(f.img)}" alt="${f.video ? 'Vídeo' : 'Foto'} enviado por cliente" loading="lazy">
+      <div class="fi">${f.legenda ? `<p>“${esc(f.legenda)}”</p>` : ''}<small>Enviad${f.video ? 'o' : 'a'} em ${fmt(ms(f.criadoEm))}${f.video ? ' · ▶ vídeo ' + fmtDur(f.video.dur) : ''}${c ? ' · cupom ' + esc(c.codigo) + (c.usado ? ' (usado)' : '') : ''}</small>
+        ${f.hevc ? '<small style="color:var(--bad)">Gravado no formato do iPhone: pode não abrir em alguns Android. Confira antes de aprovar.</small>' : ''}
+        <div class="fa">${f.video ? `<a class="mini" href="${esc(f.video.url)}" target="_blank" rel="noopener">Ver vídeo ▶</a>` : ''}${f.status !== 'aprovada' ? `<button class="mini" data-foto="${esc(f.id)}" data-st="aprovada">Aprovar</button>` : `<button class="mini" data-foto="${esc(f.id)}" data-st="pendente">Tirar do mural</button>`}
           ${f.status === 'pendente' ? `<button class="mini" data-foto="${esc(f.id)}" data-st="recusada">Recusar</button>` : ''}
           <button class="mini danger" data-delfoto="${esc(f.id)}">Apagar</button></div></div></div>`; }).join('')}</div>`
-    : `<div class="empty">${fFoto === 'pendente' ? 'Nenhuma foto esperando aprovação.' : 'Nenhuma foto aqui.'}</div>`}`;
+    : `<div class="empty">${fFoto === 'pendente' ? 'Nada esperando aprovação.' : fFoto === 'aprovada' && daCasa.length ? 'Nenhuma foto ou vídeo de cliente no mural.' : 'Nada aqui.'}</div>`}`;
 }
 async function mudarFoto(id, st){
   const f = FOTOS.find(x => x.id === id); if (!f) return;
-  try { await api.setFoto(f, st); toast(st === 'aprovada' ? 'Foto aprovada: já está no mural do site.' : st === 'recusada' ? 'Foto recusada.' : 'Foto saiu do mural.'); }
+  const o = f.video ? 'Vídeo' : 'Foto';
+  try { await api.setFoto(f, st); toast(st === 'aprovada' ? `${o} aprovad${f.video ? 'o' : 'a'}: já está no mural do site.` : st === 'recusada' ? `${o} recusad${f.video ? 'o' : 'a'}.` : `${o} saiu do mural.`); }
   catch(e){ console.error(e); toast('Não deu para salvar. Tente de novo.'); }
 }
 
@@ -895,6 +910,31 @@ document.addEventListener('submit', async e => {
   finally { ocupado = false; }
 });
 
+/* ===== Mural: a dona publica foto ou vídeo direto, sem aprovação ===== */
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#fMural')) sujo = true; });
+document.addEventListener('change', e => {
+  if (tab !== 'fotos' || e.target.id !== 'muralIn') return;
+  const f = e.target.files[0]; if (!f) return;
+  if (muralPrev) URL.revokeObjectURL(muralPrev);
+  const leg = $('#fMural [name=legenda]')?.value || '';
+  muralArq = f; muralPrev = URL.createObjectURL(f); render(true);
+  const i = $('#fMural [name=legenda]'); if (i) i.value = leg;
+});
+document.addEventListener('submit', async e => {
+  const f = e.target; if (f.id !== 'fMural') return;
+  if (!muralArq || ocupado){ toast('Escolha uma foto ou um vídeo.'); return; }
+  ocupado = true; const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+  try {
+    if (!ehVideo(muralArq)) toast('Preparando a foto…');
+    const m = await prepararMidia(muralArq, {max: 1080, q: .78, limite: 300000}); if (!m){ btn.disabled = false; return; }
+    const legenda = String(new FormData(f).get('legenda') || '').trim().slice(0, 120);
+    await api.postarMural(m.video ? {img: m.img, legenda, video: m.video} : {img: m.img, legenda});
+    if (muralPrev) URL.revokeObjectURL(muralPrev); muralArq = null; muralPrev = ''; fFoto = 'aprovada'; sujo = false;
+    toast(m.video ? 'Vídeo publicado no mural do site.' : 'Foto publicada no mural do site.'); render();
+  } catch (err){ console.error(err); btn.disabled = false; toast('Não deu para publicar. Tente de novo.'); }
+  finally { ocupado = false; }
+});
+
 /* ===== Eventos ===== */
 document.addEventListener('click', async e => {
   const t = e.target.closest('button,a'); if (!t) return;
@@ -916,7 +956,8 @@ document.addEventListener('click', async e => {
   if (t.dataset.apaga){ if (!confirm('Excluir este prato do cardápio?')) return; try { const vv = OV[t.dataset.apaga]?.video; await api.delItem(t.dataset.apaga); apagarVideo(vv); aberto = null; toast('Prato excluído.'); } catch(err){ toast('Não deu para excluir.'); } return; }
   if (t.dataset.ffoto){ fFoto = t.dataset.ffoto; render(); return; }
   if (t.dataset.foto){ mudarFoto(t.dataset.foto, t.dataset.st); return; }
-  if (t.dataset.delfoto){ if (!confirm('Apagar esta foto de vez? O cupom dela continua valendo.')) return; try { await api.delFoto(t.dataset.delfoto); toast('Foto apagada.'); } catch(err){ toast('Não deu para apagar.'); } return; }
+  if (t.dataset.delfoto){ const fv = (FOTOS.find(x => x.id === t.dataset.delfoto) || {}).video; if (!confirm(`Apagar ${fv ? 'este vídeo' : 'esta foto'} de vez? O cupom continua valendo.`)) return; try { await api.delFoto(t.dataset.delfoto); apagarVideo(fv); toast(fv ? 'Vídeo apagado.' : 'Foto apagada.'); } catch(err){ toast('Não deu para apagar.'); } return; }
+  if (t.dataset.muralDel){ const m = MURAL.find(x => x.id === t.dataset.muralDel); if (!m || !confirm('Tirar do mural e apagar?')) return; try { await api.tirarMural(m.id); apagarVideo(m.video); toast('Saiu do mural.'); } catch(err){ toast('Não deu para tirar. Tente de novo.'); } return; }
   if (t.dataset.cfg){ const on = t.getAttribute('aria-checked') !== 'true', k = t.dataset.cfg;
     try { await api.saveCfg(k === 'natal' ? {natal:on} : k === 'novidade' ? {novidade:{...cfg().novidade, ativo:on}} : {cupom:{ativo:on}});
       toast(k === 'natal' ? (on ? 'Tema de Natal ligado.' : 'Tema de Natal desligado.') : k === 'novidade' ? (on ? 'Novidade aparece no site.' : 'Novidade escondida do site.') : (on ? 'Cupom ligado no site.' : 'Cupom desligado no site.')); }
@@ -1000,10 +1041,12 @@ async function boot(){
       addItem: d => F.addDoc(F.collection(db, 'cardapio'), {...d, criadoEm: now(), atualizadoEm: now()}),
       setFoto: async (f, st) => {
         await F.updateDoc(F.doc(db, 'fotos', f.id), {status: st, revisadaEm: now()});
-        if (st === 'aprovada') await F.setDoc(F.doc(db, 'mural', f.id), {img: f.img, legenda: f.legenda || '', em: now()});
+        if (st === 'aprovada') await F.setDoc(F.doc(db, 'mural', f.id), {img: f.img, legenda: f.legenda || '', em: now(), ...(f.video ? {video: f.video} : {})});
         else await F.deleteDoc(F.doc(db, 'mural', f.id));
       },
       delFoto: async id => { await F.deleteDoc(F.doc(db, 'mural', id)); await F.deleteDoc(F.doc(db, 'fotos', id)); },
+      postarMural: d => F.addDoc(F.collection(db, 'mural'), {...d, casa: true, em: now()}),
+      tirarMural: id => F.deleteDoc(F.doc(db, 'mural', id)),
       saveCfg: d => F.setDoc(F.doc(db, 'config', 'cardapio'), {...d, atualizadoEm: now()}, {merge: true}),
       saveSite: d => F.setDoc(F.doc(db, 'config', 'site'), {...d, atualizadoEm: now()}),
       setImg: (id, img, v) => F.setDoc(F.doc(db, 'config', id), {img, v, em: now()}),
@@ -1026,6 +1069,7 @@ async function boot(){
       unsub.push(F.onSnapshot(F.collection(db, 'cardapio'), s => { OV = {}; s.docs.forEach(d => OV[d.id] = d.data()); render(); }, semPermissao));
       unsub.push(F.onSnapshot(F.query(F.collection(db, 'cupons'), F.orderBy('criadoEm', 'desc'), F.limit(400)), s => { CUPONS = s.docs.map(d => ({id:d.id, ...d.data()})); render(); }, semPermissao));
       unsub.push(F.onSnapshot(F.query(F.collection(db, 'fotos'), F.orderBy('criadoEm', 'desc'), F.limit(80)), s => { FOTOS = s.docs.map(d => ({id:d.id, ...d.data()})); render(); }, semPermissao));
+      unsub.push(F.onSnapshot(F.query(F.collection(db, 'mural'), F.orderBy('em', 'desc'), F.limit(60)), s => { MURAL = s.docs.map(d => ({id:d.id, ...d.data()})); render(); }, () => {}));
       unsub.push(F.onSnapshot(F.doc(db, 'config', 'cardapio'), s => { CFG = s.exists() ? s.data() : null; if (tab !== 'destaque' || !rascunho) render(); }, () => {}));
       // configurações do site: config/site e as fotos (config/site-foto-*, site-roda-*, site-topico-*)
       unsub.push(F.onSnapshot(F.query(F.collection(db, 'config'), F.where(F.documentId(), '>=', 'site'), F.where(F.documentId(), '<=', 'site\uf8ff')), s => {
@@ -1068,6 +1112,8 @@ function startDemo(){
     addItem: async d => { OV['novo' + seq++] = {...d, criadoEm: Date.now()}; render(); },
     setFoto: async (f, st) => { f.status = st; render(); },
     delFoto: async id => { FOTOS = FOTOS.filter(x => x.id !== id); render(); },
+    postarMural: async d => { MURAL = [{id: 'm' + Date.now(), ...d, casa: true, em: Date.now()}, ...MURAL]; render(); },
+    tirarMural: async id => { MURAL = MURAL.filter(x => x.id !== id); render(); },
     saveCfg: async d => { CFG = {...(CFG || {}), ...d, novidade:{...(CFG?.novidade || {}), ...(d.novidade || {})}, google:{...(CFG?.google || {}), ...(d.google || {})}, cupom:{...(CFG?.cupom || {}), ...(d.cupom || {})}}; render(); },
     saveSite: async d => { SITE = JSON.parse(JSON.stringify(d)); render(); },
     setImg: async (id, img, v) => { if (IMGV[id]) URL.revokeObjectURL(IMGV[id].url); IMGV[id] = {v, url: dataParaUrl(img)}; },

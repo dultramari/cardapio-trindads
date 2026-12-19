@@ -10,7 +10,7 @@ service cloud.firestore {
     // E-mails que podem abrir os painéis (o dono da Trindad's e você).
     function isOwner() {
       return request.auth != null
-        && request.auth.token.email in ['comercial@trindadscoffee.br', 'd.ultramari.b@gmail.com'];
+        && request.auth.token.email in ['comercial@trindadscoffee.br', 'd.ultramari.b@gmail.com', 'adm@trindads.com.br'];
     }
 
     // ================= Roda de Sabores =================
@@ -66,14 +66,25 @@ service cloud.firestore {
     // só o dono vê, aprova, recusa ou apaga.
     match /fotos/{id} {
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['uid', 'img', 'legenda', 'status', 'criadoEm'])
+        && request.resource.data.keys().hasOnly(['uid', 'img', 'legenda', 'status', 'criadoEm', 'video', 'hevc'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pendente'
         && request.resource.data.img is string
         && request.resource.data.img.size() < 400000
         && request.resource.data.legenda is string
         && request.resource.data.legenda.size() <= 300
-        && request.resource.data.criadoEm == request.time;
+        && request.resource.data.criadoEm == request.time
+        && (!('hevc' in request.resource.data) || request.resource.data.hevc is bool)
+        // vídeo do cliente: arquivo na pasta dele no Storage, até 30 segundos
+        && (!('video' in request.resource.data) || (
+          request.resource.data.video is map
+          && request.resource.data.video.keys().hasOnly(['url', 'path', 'dur'])
+          && request.resource.data.video.url is string
+          && request.resource.data.video.url.matches('https://firebasestorage[.]googleapis[.]com/.*')
+          && request.resource.data.video.path is string
+          && request.resource.data.video.path.matches('clientes/' + request.auth.uid + '/[^/]+')
+          && request.resource.data.video.dur is number
+          && request.resource.data.video.dur <= 31));
       allow read, update, delete: if isOwner();
     }
 

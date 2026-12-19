@@ -18,5 +18,15 @@ service firebase.storage {
         && request.resource.contentType.matches('video/.*');
       allow delete: if isOwner();
     }
+
+    // Vídeos dos clientes para o mural: cada cliente envia só na própria pasta (até 60 MB, só vídeo).
+    // O site toca pelo link com token salvo no mural, então a leitura direta fica para o dono e o próprio cliente.
+    match /clientes/{uid}/{arquivo} {
+      allow read: if isOwner() || (request.auth != null && request.auth.uid == uid);
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.size < 60 * 1024 * 1024
+        && request.resource.contentType.matches('video/.*');
+      allow delete: if isOwner();
+    }
   }
 }
