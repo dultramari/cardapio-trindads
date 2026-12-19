@@ -7,10 +7,10 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // E-mails que podem abrir os painéis (o dono da Trindad's e você).
+    // E-mails que podem abrir os painéis (a dona da Trindad's, o login adm e você).
     function isOwner() {
       return request.auth != null
-        && request.auth.token.email in ['comercial@trindadscoffee.br', 'd.ultramari.b@gmail.com'];
+        && request.auth.token.email in ['comercial@trindadscoffee.br', 'd.ultramari.b@gmail.com', 'adm@trindads.com.br'];
     }
 
     // ================= Roda de Sabores =================
