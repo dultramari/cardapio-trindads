@@ -19,11 +19,13 @@ window.TR = (() => {
 
   /* ---------- lista ---------- */
   const linha = it => `<div class="linha"><button type="button" class="menu-item${it.esgotado ? ' esgotado' : ''}" data-item="${esc(it.id)}">${fig(it)}<span class="txt"><span class="item-title">${esc(it.name)}${it.esgotado ? '<span class="esgotado-tag">Esgotado hoje</span>' : ''}${it.novo ? '<span class="novo-tag">Novo</span>' : ''}</span><span class="item-desc">${esc(it.desc || it.detail)}</span><span class="preco">${preco(it)}</span></span></button><button type="button" class="mais${mesa[it.id] ? ' tem' : ''}" data-mais="${esc(it.id)}" aria-label="Pôr ${esc(it.name)} na minha mesa">${mesa[it.id] || '+'}</button></div>`;
+  const cartao = it => `<div class="fc-c"><button type="button" class="fcard${it.esgotado ? ' esgotado' : ''}" data-item="${esc(it.id)}"><img src="${esc(fotoDe(it))}" alt="" loading="lazy"><span class="fc-t"><b>${esc(it.name)}</b><span>${it.esgotado ? 'Esgotado hoje' : preco(it)}</span></span></button><button type="button" class="mais${mesa[it.id] ? ' tem' : ''}" data-mais="${esc(it.id)}" aria-label="Pôr ${esc(it.name)} na minha mesa">${mesa[it.id] || '+'}</button></div>`;
   function lista(cat){
     if (busca) return achados();
     const doCat = items.filter(i => i.category === cat), usados = new Set(), g = (GRUPOS[cat] || []).map(([t, f, ids]) => { const its = ids.map(acha).filter(i => i && i.category === cat); its.forEach(i => usados.add(i.id)); return [t, FUNDOS[f], its]; });
     const resto = doCat.filter(i => !usados.has(i.id)); if (resto.length) g.unshift([resto.some(i => i.novo) ? 'Novidades' : 'Mais opções', FUNDOS.verde, resto]);
-    panel.innerHTML = g.filter(x => x[2].length).map(([t, f, its]) => `<section class="grupo" style="--f:${f}"><h3>${t}</h3><div class="linhas">${its.map(linha).join('')}</div></section>`).join('');
+    const cf = doCat.filter(i => fotoDe(i)).sort((a, b) => !!a.esgotado - !!b.esgotado || !!b.novo - !!a.novo);
+    panel.innerHTML = (cf.length ? `<div class="fotos-c${cf.length < 3 ? ' poucas' : ''}" role="group" aria-label="Com foto da casa">${cf.map(cartao).join('')}</div>` : '') + g.filter(x => x[2].length).map(([t, f, its]) => `<section class="grupo" style="--f:${f}"><h3>${t}</h3><div class="linhas">${its.map(linha).join('')}</div></section>`).join('');
     daCasa(); agora(); document.dispatchEvent(new Event('trindads:itens'));
   }
   tabs.forEach((b, i) => { b.addEventListener('click', () => { limpaBusca(); setMenu(b); topoLista(); }); b.addEventListener('keydown', e => { if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return; e.preventDefault(); const n = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length; tabs[n].click(); tabs[n].focus(); }); });
@@ -75,7 +77,7 @@ window.TR = (() => {
   function daCasa(){ const its = items.filter(i => /trindad/i.test(i.name)).slice(0, 6), C = ['#a8421a', '#7a2140', '#195d44', '#24346b', '#4a2614', '#0f6670'];
     $('da-casa').innerHTML = its.map((i, k) => `<button type="button" class="casa-c" data-item="${esc(i.id)}" style="--f:${C[k % 6]}"><span class="t"><h3>${esc(i.name.replace(/Trindad.s\s*/i, ''))}</h3><p>${esc(i.desc || i.detail)}</p><b>${i.esgotado ? 'Esgotado hoje' : preco(i)}</b></span>${desenho(i)}</button>`).join(''); }
 
-  /* ---------- detalhe: foto, 3D ao vivo ou desenho ---------- */
+  /* ---------- detalhe: foto real ou desenho ---------- */
   const det = $('item-dialog'); let atual = null, volta = null;
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-item]'); if (!t) return; const it = acha(t.dataset.item); if (!it) return; atual = it; if (!det.open) volta = t;
@@ -84,11 +86,9 @@ window.TR = (() => {
     $('det-des').innerHTML = desenho(it); const cam = rec ? rec.camadas.filter(c => c[0]) : []; $('det-cam').innerHTML = cam.map(c => `<li style="--k:${c[1]}">${esc(c[0])}</li>`).join('');
     $('det-mais').disabled = !!it.esgotado; botaoMesa(); const par = (COMPANHIA[it.category] || []).map(acha).filter(i => i && i.id !== it.id && !i.esgotado), k = [...it.id].reduce((a, c) => a + c.charCodeAt(0), 0), dois = par.length ? [par[k % par.length], par[(k + 2) % par.length]].filter((x, i, a) => a.indexOf(x) === i) : [];
     $('detail-pairing').innerHTML = dois.map(i => `<button type="button" class="mini" data-item="${esc(i.id)}">${fig(i)}<span>${esc(i.name)}</span><b>${preco(i)}</b></button>`).join('');
-    if (!det.open) det.showModal(); det.scrollTop = 0; $$('.det-corpo').forEach(x => x.scrollTop = 0); const tem3d = rec && window.Palco; $('det-troca').hidden = !(tem3d && foto); mostra(foto ? 'foto' : 'tres');
+    if (!det.open) det.showModal(); det.scrollTop = 0; $$('.det-corpo').forEach(x => x.scrollTop = 0);
   });
-  function mostra(q){ $$('[data-ver]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ver === q)); if (!atual) return; const f = $('detail-figure'); if (fotoDe(atual)) f.style.visibility = q === 'foto' ? '' : 'hidden'; else f.style.visibility = ''; if (q === 'tres' && RECEITAS[atual.id] && window.Palco) Palco.abre($('det-3d'), RECEITAS[atual.id], fundoDe(atual)); else if (window.Palco) Palco.fecha(); }
-  $$('[data-ver]').forEach(b => b.onclick = () => mostra(b.dataset.ver));
-  det.addEventListener('close', () => { window.Palco && Palco.fecha(); if (volta && volta.isConnected) volta.focus({preventScroll: true}); });
+  det.addEventListener('close', () => { if (volta && volta.isConnected) volta.focus({preventScroll: true}); });
   const botaoMesa = () => { if (atual) $('det-mais').textContent = atual.esgotado ? 'Esgotado hoje' : mesa[atual.id] ? `Mais um (${mesa[atual.id]})` : 'Pôr na mesa'; };
   $('det-mais').onclick = () => { if (atual) poe(atual.id); };
 
@@ -138,7 +138,7 @@ window.TR = (() => {
   /* ---------- história e barra do celular ---------- */
   $$('.historia-mais').forEach(b => b.addEventListener('click', () => { b.closest('.historia').classList.add('aberta'); b.setAttribute('aria-expanded', 'true'); }));
   document.addEventListener('click', e => { const b = e.target.closest('.historia-mais'); if (b) b.closest('.historia').classList.add('aberta'); });
-  const bar = document.querySelector('.mobile-bar'); const rolou = () => { bar.classList.toggle('on', scrollY > innerHeight * .55); const f = $('ferr').getBoundingClientRect(); document.body.classList.toggle('no-card', f.top < 70 && f.bottom > 20); }; addEventListener('scroll', rolou, {passive: true}); rolou();
+  const bar = document.querySelector('.mobile-bar'); const rolou = () => { bar.classList.toggle('on', scrollY > 260); const f = $('ferr').getBoundingClientRect(); document.body.classList.toggle('no-card', f.top < 70 && f.bottom > 20); }; addEventListener('scroll', rolou, {passive: true}); rolou();
 
   /* ---------- compartilhe seu momento (o envio e o cupom são do cardapio-live.js) ---------- */
   { const inp = $('moment-photo'), pi = $('moment-preview'), pv = $('moment-video'), st = $('share-status'), bt = document.querySelector('.st-enviar'), leg = $('moment-caption'); let url = null; const rot = t => { if (!bt.disabled) bt.textContent = t; }, URLM = 'https://trindads.com.br/#junto-a-janela', PAD = 'Uma pausa, um café e uma boa história. No Trindad’s Coffee. #MomentosAMesa';
@@ -151,10 +151,9 @@ window.TR = (() => {
     $('share-social').onclick = async () => { st.textContent = ''; const f = inp.files[0], d = {title: 'Momentos à mesa · Trindad’s Coffee', text: leg.value.trim() || PAD, url: URLM}; if (f){ if (navigator.canShare && navigator.canShare({files: [f]})) d.files = [f]; else { await copia(); return; } } if (!navigator.share) return copia(); try { await navigator.share(d); } catch (e){ if (e.name !== 'AbortError') st.textContent = 'Não foi possível compartilhar agora. Use “Copiar legenda e link”.'; } };
     const cx = document.querySelector('.cupom'); const mostrar = c => { if (!c || !c.codigo) return; cx.hidden = false; cx.querySelector('.cupom-codigo').textContent = c.codigo; cx.querySelector('.cupom-data').textContent = 'Liberado em ' + c.data; const s = document.querySelector('.cupom-chamada span'); if (s) s.innerHTML = `Seu cupom <b>${esc(c.codigo)}</b> está guardado (liberado em ${esc(c.data)}). Mostre no caixa na sua próxima visita.`; cx.scrollIntoView({behavior: 'smooth', block: 'nearest'}); }; window.trindadsCupom = {mostrar, box: cx}; try { const c = JSON.parse(localStorage.getItem('trindads-cupom-v3') || 'null'); if (c && c.codigo) mostrar(c); } catch (e) {} }
 
-  /* ---------- abertura: a marca se escreve, como tinta de café ---------- */
-  { const ab = $('abre'), cv = ab.querySelector('canvas'), c = cv.getContext('2d'); let ok = 0; const sai = () => { if (ok) return; ok = 1; ab.classList.add('vai'); document.dispatchEvent(new Event('trindads:abriu')); setTimeout(() => ab.remove(), 650); }; let visto = 0; try { visto = sessionStorage.getItem('trindads-abre2'); sessionStorage.setItem('trindads-abre2', 1); } catch (e) {} ab.onclick = sai;
-    if (visto || calmo || location.hash.length > 1) setTimeout(sai, 60); else { const im = new Image(); im.onload = () => { const W = cv.width, H = cv.height, t = document.createElement('canvas'); t.width = W; t.height = H; const g = t.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data, px = [], o = c.createImageData(W, H); for (let i = 0; i < W * H; i++) if (d[i * 4] > 6){ px.push(i); o.data[i * 4] = 248; o.data[i * 4 + 1] = 239; o.data[i * 4 + 2] = 225; } const t0 = performance.now(), D = 1250;
-        const q = n => { if (ok) return; const p = Math.min(1, (n - t0) / D), l = (p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2) * 258; for (const i of px){ const m = d[i * 4 + 1]; o.data[i * 4 + 3] = m <= l ? d[i * 4] : m <= l + 5 ? d[i * 4] * (l + 5 - m) / 5 : 0; } c.putImageData(o, 0, 0); if (p < 1) requestAnimationFrame(q); else setTimeout(sai, 420); }; requestAnimationFrame(q); }; im.onerror = sai; im.src = 'img/traco.png'; setTimeout(sai, 4500); } }
+  /* ---------- extras: o código dos efeitos só é baixado quando o cliente toca ---------- */
+  document.addEventListener('click', async e => { const b = e.target.closest('[data-extra]'); if (!b || b.disabled) return; const q = b.dataset.extra; b.disabled = true;
+    try { const m = await import(q === 'leite' ? './extra-leite.js' : './extra-servir.js'); const d = $('tela-' + q); d.showModal(); if (m.abre() === false){ d.close(); avisa('Este efeito não abre neste aparelho.'); } } catch (x){ console.warn(x); $('tela-' + q).open && $('tela-' + q).close(); avisa('Não consegui abrir agora. Confira a internet.'); } b.disabled = false; });
 
   if ('serviceWorker' in navigator && /(^|\.)trindads\.com\.br$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
   queueMicrotask(() => { vdes(); PRE.cremoso.forEach((v, i) => G[i].value = [6, 5, 4][i]); responde(); conta(); });
