@@ -57,6 +57,6 @@ export function criarLeite(canvas){
 }
 /* desenhos que a página faz sozinha: lista de [tempo, x, y, ferramenta ou null (levanta)] em coordenadas da xícara (0 a 1, y para cima) */
 export const DESENHOS = {
-  coracao: t => t < 3.4 ? [.5 + .07 * Math.sin(t * 12), .47 + .09 * Math.min(1, t / 2.6), 'leite'] : t < 3.65 ? [.5, .56 + (t - 3.4) * 1.4, null] : t < 4.4 ? [.5, .92 - (t - 3.65) / .75 * .76, 'palito'] : null,
-  folha: t => t < .5 ? [.5, .27, 'leite'] : t < 3.1 ? [.5 + (.235 - .072 * (t - .5)) * Math.sin((t - .5) * 13), .25 + (t - .5) * .205, 'leite'] : t < 3.4 ? [.5, .80, 'leite'] : t < 3.6 ? [.5, .88, null] : t < 4.4 ? [.5, .90 - (t - 3.6) / .8 * .74, 'palito'] : null
+  coracao: t => t < 3.2 ? [.5 + .10 * Math.sin(t * 5) * Math.max(0, 1 - t / 2.4), .52, 'leite'] : t < 3.45 ? [.5, .55 + (t - 3.2) * 1.1, null] : t < 4.5 ? [.5, .82 - (t - 3.45) / 1.05 * .56, 'palito'] : null,
+  folha: t => t < .6 ? [.5, .28, 'leite'] : t < 4.6 ? [.5 + (.235 - .046 * (t - .6)) * Math.sin((t - .6) * 12.5), .27 + (t - .6) * .125, 'leite'] : t < 5.1 ? [.5, .78 + (t - 4.6) * .04, 'leite'] : t < 5.3 ? [.5, .9, null] : t < 6.1 ? [.5, .90 - (t - 5.3) / .8 * .72, 'palito'] : null
 };
