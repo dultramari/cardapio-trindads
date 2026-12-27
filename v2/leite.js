@@ -18,13 +18,13 @@ const F = {
    void main(){ vec2 c=v-.5; float r=length(c), aa=1.4*px.x; if(r>.5){ o=vec4(0.); return; }
     vec2 w=c/A*.5+.5; /* a simulação vive dentro da borda */
     float m=texture(q,w).x, mx=texture(q,w+vec2(px.x*1.6,0.)).x-texture(q,w-vec2(px.x*1.6,0.)).x, my=texture(q,w+vec2(0.,px.x*1.6)).x-texture(q,w-vec2(0.,px.x*1.6)).x;
-    float an=atan(c.y,c.x), gi=fb(vec2(cos(an+r*7.),sin(an+r*7.))*r*22.+4.);
+    float an=atan(c.y,c.x+1e-6), gi=fb(vec2(cos(an+r*7.),sin(an+r*7.))*r*22.+4.);
     vec3 cafe=mix(vec3(.45,.21,.075),vec3(.74,.42,.17),smoothstep(.28,.78,gi)); cafe=mix(cafe,vec3(.33,.14,.05),smoothstep(.62,1.,r/A)*.75); cafe*=.93+.14*n(c*260.);
     vec3 leite=vec3(.995,.955,.875)*(.965+.05*fb(c*30.)); float k=smoothstep(.30,.62,m); vec3 s=mix(cafe,vec3(.83,.55,.28),smoothstep(.05,.32,m)*.75); s=mix(s,leite,k);
     vec3 N=normalize(vec3(-mx*.9,-my*.9,1.)); float l=dot(N,normalize(vec3(-.5,.6,.7))); s*=.78+.30*l; s+=pow(max(l,0.),40.)*.10;
-    s*=1.-.45*smoothstep(A-.05,A,r)*smoothstep(-.2,1.,dot(normalize(c),vec2(-.6,.75))+.4); /* sombra da borda */
+    s*=1.-.45*smoothstep(A-.05,A,r)*smoothstep(-.2,1.,dot(normalize(c+1e-5),vec2(-.6,.75))+.4); /* sombra da borda */
     /* cerâmica pintadinha com borda marrom, igual à da casa */
-    float pint=step(.86,n(c*170.))*step(.55,n(c*60.+7.)); vec3 ce=vec3(.93,.885,.81)*(.92+.16*dot(normalize(c),vec2(-.55,.7))); ce=mix(ce,vec3(.45,.27,.15),pint*.75); float b=(r-A)/(.5-A); ce=mix(ce,vec3(.50,.27,.12),smoothstep(.20,.0,b)*.85+smoothstep(.80,1.,b)*.55); ce*=.86+.22*sin(b*3.14159);
+    float pint=step(.86,n(c*170.))*step(.55,n(c*60.+7.)); vec3 ce=vec3(.93,.885,.81)*(.92+.16*dot(normalize(c+1e-5),vec2(-.55,.7))); ce=mix(ce,vec3(.45,.27,.15),pint*.75); float b=(r-A)/(.5-A); ce=mix(ce,vec3(.50,.27,.12),smoothstep(.20,.0,b)*.85+smoothstep(.80,1.,b)*.55); ce*=.86+.22*sin(b*3.14159);
     vec3 f=mix(s,ce,smoothstep(A-aa,A+aa,r)); o=vec4(f,1.)*smoothstep(.5,.5-aa*2.,r); }`
 };
 export function criarLeite(canvas){

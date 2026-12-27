@@ -25,9 +25,9 @@ if (S){
   /* os grãos nunca passam na frente das letras */
   S.lay.livre = (x, y) => modo === 'det' ? 1 : (passoAt < 0 ? 1 : 1 - rampa(x, largo ? .79 : .66, largo ? .83 : .74)) * (largo ? rampa(x, .60, .66) : rampa(y, .34, .42) * (1 - rampa(y, .66, .73)));
   let W = 0, H = 0, passoAt = -9, modo = 'cena', vis = true, det = null, gira = null, largo = false, abriu = false, vy = 0, ly = scrollY, tiltX = 0, tiltY = 0;
-  const lugares = () => { const it = passoAt < 0; largo ? S.lugar(it ? .74 : .70, it ? .84 : .845, it ? .60 : .58) : S.lugar(.5, it ? .74 : .70, it ? .315 : .335); };
+  const lugares = () => { const it = passoAt < 0; S.lay.fio = it && !largo ? .27 : 3; largo ? S.lugar(it ? .74 : .70, it ? .84 : .845, it ? .60 : .58) : S.lugar(.5, it ? .74 : .70, it ? .315 : .335); };
   function nomeia(ja){ if (passoAt < 0) return S.nome([' '], {ja}); const n = nomes(passoAt); largo ? S.nome(n, {topo: .20, larg: .56, alt: .42, cx: .345, ja}) : S.nome(n, {topo: Math.max(.105, 84 / H), larg: .92, alt: .24, ja}); }
-  function mede(){ const el = modo === 'det' ? det : cena; const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; if (modo === 'cena'){ W = w; H = h; largo = w > 860; } S.tamanho(w, h); if (modo === 'cena'){ lugares(); nomeia(true); } else S.lugar(.5, .87, .66, true); }
+  function mede(){ const el = modo === 'det' ? det : cena; const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; if (modo === 'cena'){ W = w; H = h; largo = w > 860; } S.tamanho(w, h); if (modo === 'cena'){ lugares(); nomeia(true); } else S.lay.fio = 3, S.lugar(.5, .87, .66, true); }
   function serve(i, ja){ if (i === passoAt) return; const antes = passoAt; passoAt = i; const [id, c] = SERVE[Math.max(0, i)]; corAlvo = c; S.set(RECEITAS[id], {ja}); if (antes !== -9) S.empurra(i > antes ? .8 : -.8, .3); lugares(); nomeia(ja);
     copy.classList.toggle('sai', i >= 0); $('role').classList.toggle('off', i >= 0); pts.classList.toggle('on', i >= 0); bs.forEach((b, k) => b.classList.toggle('on', k === i)); ps.forEach((b, k) => b.setAttribute('aria-current', k === i));
     et.classList.remove('on'); et.innerHTML = i >= 0 ? RECEITAS[id].camadas.map(x => `<span>${x[0]}</span>`).join('') : ''; clearTimeout(serve.t); if (i >= 0) serve.t = setTimeout(() => et.classList.add('on'), 700); S.lay.tgiro += .9; }
