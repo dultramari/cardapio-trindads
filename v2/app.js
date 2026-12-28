@@ -75,7 +75,7 @@ window.TR = (() => {
   }
   /* o que só tem aqui: itens que levam o nome da casa */
   function daCasa(){ const its = items.filter(i => /trindad/i.test(i.name)).slice(0, 6), C = ['#a8421a', '#7a2140', '#195d44', '#24346b', '#4a2614', '#0f6670'];
-    $('da-casa').innerHTML = its.map((i, k) => `<button type="button" class="casa-c" data-item="${esc(i.id)}" style="--f:${C[k % 6]}"><span class="t"><h3>${esc(i.name.replace(/Trindad.s\s*/i, ''))}</h3><p>${esc(i.desc || i.detail)}</p><b>${i.esgotado ? 'Esgotado hoje' : preco(i)}</b></span>${desenho(i)}</button>`).join(''); }
+    $('da-casa').innerHTML = its.map((i, k) => `<button type="button" class="casa-c" data-item="${esc(i.id)}" style="--f:${C[k % 6]}"><span class="t"><h3>${esc(i.name.replace(/Trindad.s\s*/i, ''))}</h3><p>${esc(i.desc || i.detail)}</p><b>${i.esgotado ? 'Esgotado hoje' : preco(i)}</b></span>${fotoDe(i) ? `<img src="${esc(fotoDe(i))}" alt="" loading="lazy">` : desenho(i)}</button>`).join(''); }
 
   /* ---------- detalhe: foto real ou desenho ---------- */
   const det = $('item-dialog'); let atual = null, volta = null;
@@ -131,9 +131,12 @@ window.TR = (() => {
   /* ---------- qual é o seu café: o mais próximo dos três botões ---------- */
   const G = ['int', 'doc', 'lei'].map(k => $('g-' + k)), PRE = {intenso: [9, 1, 0], suave: [3, 2, 9], cremoso: [5, 3, 7], doce: [5, 8, 6]};
   function responde(){ const q = G.map(x => { x.style.setProperty('--p', x.value * 10 + '%'); return +x.value; }), gel = $('g-gel').checked; const r = items.filter(i => i.category === 'cafes' && RECEITAS[i.id] && RECEITAS[i.id].g && !i.esgotado && (!gel || RECEITAS[i.id].frio)).map(i => { const g = RECEITAS[i.id].g; return [i, Math.hypot(g[0] - q[0], g[1] - q[1], (g[2] - q[2]) * 1.1)]; }).sort((a, b) => a[1] - b[1]); if (!r.length) return; const [i, s] = [r[0][0], r[1] && r[1][0]], el = $('resposta'); if (el.dataset.id === i.id + (s ? s.id : '')) return; el.dataset.id = i.id + (s ? s.id : ''); el.style.setProperty('--f', fundoDe(i));
-    el.innerHTML = `${desenho(i)}<div class="t"><h3>${esc(i.name)}</h3><p>${esc(i.detail)}</p><button type="button" class="bt" data-item="${esc(i.id)}">Ver por ${preco(i)}</button>${s ? `<button type="button" class="lk" data-item="${esc(s.id)}">Ou ${esc(s.name)}</button>` : ''}</div>`; }
+    el.innerHTML = `${fotoDe(i) ? `<img src="${esc(fotoDe(i))}" alt="">` : desenho(i)}<div class="t"><h3>${esc(i.name)}</h3><p>${esc(i.detail)}</p><button type="button" class="bt" data-item="${esc(i.id)}">Ver por ${preco(i)}</button>${s ? `<button type="button" class="lk" data-item="${esc(s.id)}">Ou ${esc(s.name)}</button>` : ''}</div>`; }
   G.forEach(x => x.addEventListener('input', () => { $$('[data-guide]').forEach(b => b.setAttribute('aria-pressed', 'false')); responde(); })); $('g-gel').onchange = responde;
   $$('[data-guide]').forEach(b => b.onclick = () => { $$('[data-guide]').forEach(x => x.setAttribute('aria-pressed', x === b)); PRE[b.dataset.guide].forEach((v, i) => G[i].value = v); responde(); });
+
+  /* enquanto a dona não troca a foto de abertura, ela acompanha a foto do cardápio (e a mesma foto não aparece duas vezes) */
+  { const ab = document.querySelector('img[data-slot=abertura]'), ca = document.querySelector('img[data-slot=cardapio]'), cx = document.querySelector('.menu-foto'); const segue = () => { const propria = !!ab.dataset.slotV; cx.hidden = !propria; if (!propria && ab.getAttribute('src') !== ca.getAttribute('src')) ab.src = ca.getAttribute('src'); }; new MutationObserver(segue).observe(ca, {attributes: true, attributeFilter: ['src', 'data-slot-v']}); new MutationObserver(segue).observe(ab, {attributes: true, attributeFilter: ['data-slot-v']}); segue(); }
 
   /* ---------- história e barra do celular ---------- */
   $$('.historia-mais').forEach(b => b.addEventListener('click', () => { b.closest('.historia').classList.add('aberta'); b.setAttribute('aria-expanded', 'true'); }));
