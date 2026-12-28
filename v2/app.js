@@ -18,16 +18,30 @@ window.TR = (() => {
   let tav; const avisa = t => { $('av').textContent = t; $('av').classList.add('on'); clearTimeout(tav); tav = setTimeout(() => $('av').classList.remove('on'), 2300); };
 
   /* ---------- lista ---------- */
-  const linha = it => `<div class="linha"><button type="button" class="menu-item${it.esgotado ? ' esgotado' : ''}" data-item="${esc(it.id)}">${fig(it)}<span class="txt"><span class="item-title">${esc(it.name)}${it.esgotado ? '<span class="esgotado-tag">Esgotado hoje</span>' : ''}${it.novo ? '<span class="novo-tag">Novo</span>' : ''}</span><span class="item-desc">${esc(it.desc || it.detail)}</span><span class="preco">${preco(it)}</span></span></button><button type="button" class="mais${mesa[it.id] ? ' tem' : ''}" data-mais="${esc(it.id)}" aria-label="Pôr ${esc(it.name)} na minha mesa">${mesa[it.id] || '+'}</button></div>`;
-  const cartao = it => `<div class="fc-c"><button type="button" class="fcard${it.esgotado ? ' esgotado' : ''}" data-item="${esc(it.id)}"><img src="${esc(fotoDe(it))}" alt="" loading="lazy"><span class="fc-t"><b>${esc(it.name)}</b><span>${it.esgotado ? 'Esgotado hoje' : preco(it)}</span></span></button><button type="button" class="mais${mesa[it.id] ? ' tem' : ''}" data-mais="${esc(it.id)}" aria-label="Pôr ${esc(it.name)} na minha mesa">${mesa[it.id] || '+'}</button></div>`;
+  const marcas = it => (it.esgotado ? '<span class="esgotado-tag">Esgotado hoje</span>' : '') + (it.novo ? '<span class="novo-tag">Novo</span>' : '');
+  const mais = it => `<button type="button" class="mais${mesa[it.id] ? ' tem' : ''}" data-mais="${esc(it.id)}" aria-label="Pôr ${esc(it.name)} na minha mesa">${mesa[it.id] || '+'}</button>`;
+  const botao = (it, dentro) => `<button type="button" aria-label="${esc(it.name)}, ${it.price ? esc(it.price) + ' reais' : 'preço a confirmar'}${it.esgotado ? ', esgotado hoje' : ''}" class="menu-item${it.esgotado ? ' esgotado' : ''}" data-item="${esc(it.id)}">${dentro}</button>`;
+  /* achados da busca: miniatura, nome, uma linha e preço */
+  const linha = it => `<div class="linha">${botao(it, `${fig(it)}<span class="txt"><span class="item-title">${esc(it.name)}${marcas(it)}</span><span class="item-desc">${esc(it.desc || it.detail)}</span><span class="preco">${preco(it)}</span></span>`)}${mais(it)}</div>`;
+  /* na prateleira o título já diz o que é: "Croissant Pistache" vira "Pistache" na etiqueta */
+  const CURTO = {'Espressos': /^Espresso /, 'Croissants': /^Croissant (Trindad.s )?/, 'Pão de queijo': /^Pão de Queijo /, 'Harmonias: pão de queijo e café': /^Harmonia /, 'Mistos com café': /^Misto /, 'Tapiocas': /^Tapioca /, 'Cookies': /^Cookie /, 'Bolinho de chuva': /^Bolinho de Chuva /, 'Bolos': /^Bolo (de )?/, 'Macarons': /^Macaron · /, 'Gelato': /^Gelato · /, 'Açaí batido': /^Extra Açaí · |^Açaí /, 'Açaí no bowl': /^Extra · /, 'Sucos no copo': /^Suco de | · copo$/g, 'Sucos na jarra': /^Suco de | · jarra$/g, 'Milk shakes': /^Milk Shake /, 'Vitaminas': /^Vitamina (de )?/, 'Para completar a bebida': /^Extra · /, 'Brunch': /^Brunch /};
+  const curto = it => { const g = GRUPO_DE[it.id], r = g && CURTO[g.t]; let n = it.name.replace(/^Trindad.s /, ''); if (r) n = it.name.replace(r, '').trim() || it.name; return (/^Extra/.test(it.name) ? '+ ' : '') + n[0].toUpperCase() + n.slice(1); };
+  /* prateleira: o produto em cima da tábua, a etiqueta de preço pendurada nela */
+  const peca = it => `<div class="peca">${botao(it, `<span class="obj${fotoDe(it) ? ' retrato' : ''}">${fotoDe(it) ? `<img src="${esc(fotoDe(it))}" alt="" loading="lazy">` : desenho(it)}</span><span class="etq"><span class="item-title">${esc(curto(it))}${marcas(it)}</span><span class="preco">${it.price ? '<small>R$</small>\u00a0' + esc(it.price) : 'A confirmar'}</span></span>`)}${mais(it)}</div>`;
+  /* lista: só nome e preço, para bater o olho */
+  const nota = it => `<div class="nota">${botao(it, `<span class="item-title">${esc(it.name)}${marcas(it)}</span><span class="preco">${it.price ? esc(it.price) : 'a confirmar'}</span>`)}${mais(it)}</div>`;
+  let modo = 'est'; try { modo = localStorage.getItem('trindads-modo') === 'lis' ? 'lis' : 'est'; } catch (e) {}
   function lista(cat){
     if (busca) return achados();
     const doCat = items.filter(i => i.category === cat), usados = new Set(), g = (GRUPOS[cat] || []).map(([t, f, ids]) => { const its = ids.map(acha).filter(i => i && i.category === cat); its.forEach(i => usados.add(i.id)); return [t, FUNDOS[f], its]; });
     const resto = doCat.filter(i => !usados.has(i.id)); if (resto.length) g.unshift([resto.some(i => i.novo) ? 'Novidades' : 'Mais opções', FUNDOS.verde, resto]);
-    const cf = doCat.filter(i => fotoDe(i)).sort((a, b) => !!a.esgotado - !!b.esgotado || !!b.novo - !!a.novo);
-    panel.innerHTML = (cf.length ? `<div class="fotos-c${cf.length < 3 ? ' poucas' : ''}" role="group" aria-label="Com foto da casa">${cf.map(cartao).join('')}</div>` : '') + g.filter(x => x[2].length).map(([t, f, its]) => `<section class="grupo" style="--f:${f}"><h3>${t}</h3><div class="linhas">${its.map(linha).join('')}</div></section>`).join('');
+    /* em cada prateleira, quem tem foto real fica na frente e o esgotado vai para o fim */
+    const ordem = its => [...its].sort((a, b) => !!a.esgotado - !!b.esgotado || !!b.novo - !!a.novo || !!fotoDe(b) - !!fotoDe(a)); panel.className = modo;
+    panel.innerHTML = g.filter(x => x[2].length).map(([t, , its], i) => modo === 'est' ? `<section class="prat"><h3>${t}<small>${its.length}</small></h3><div class="fila">${ordem(its).map(peca).join('')}</div></section>` : `<section class="folheto"><h3>${t}</h3>${its.map(nota).join('')}</section>`).join('');
     daCasa(); agora(); document.dispatchEvent(new Event('trindads:itens'));
   }
+  const pintaModo = () => $$('[data-modo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === modo)); pintaModo();
+  $$('[data-modo]').forEach(b => b.onclick = () => { modo = b.dataset.modo; try { localStorage.setItem('trindads-modo', modo); } catch (e) {} pintaModo(); limpaBusca(); lista(tabs.find(t => t.getAttribute('aria-selected') === 'true').dataset.category); });
   tabs.forEach((b, i) => { b.addEventListener('click', () => { limpaBusca(); setMenu(b); topoLista(); }); b.addEventListener('keydown', e => { if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return; e.preventDefault(); const n = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length; tabs[n].click(); tabs[n].focus(); }); });
   const topoLista = () => { const y = panel.getBoundingClientRect().top; if (y < 60) scrollTo({top: scrollY + y - $('ferr').offsetHeight, behavior: 'auto'}); };
   const vaiCat = c => { limpaBusca(); setMenu(tabs.find(x => x.dataset.category === c) || tabs[0]); $('ferr').scrollIntoView({behavior: calmo ? 'auto' : 'smooth', block: 'start'}); };
@@ -58,7 +72,7 @@ window.TR = (() => {
   function achados(){
     const {r, eti} = entende(busca); document.body.classList.add('buscando'); $('achou').hidden = false;
     $('achou').innerHTML = `<b>${r.length} ${r.length === 1 ? 'opção' : 'opções'}</b>${eti.map(e => `<i>${esc(e)}</i>`).join('')}<button class="lk" type="button" data-limpa>Limpar</button>`;
-    panel.innerHTML = r.length ? `<div class="linhas" style="margin-top:14px">${r.slice(0, 40).map(linha).join('')}</div>` : `<div class="vazio"><h3>Nada com essa combinação</h3><p>Tente tirar uma palavra ou aumentar o valor. Exemplos: “croissant doce”, “gelado sem café”, “até 20 reais”.</p></div>`;
+    panel.className = 'ach'; panel.innerHTML = r.length ? `<div class="linhas" style="margin-top:14px">${r.slice(0, 40).map(linha).join('')}</div>` : `<div class="vazio"><h3>Nada com essa combinação</h3><p>Tente tirar uma palavra ou aumentar o valor. Exemplos: “croissant doce”, “gelado sem café”, “até 20 reais”.</p></div>`;
   }
   function limpaBusca(){ if (!busca && !$('busca').value) return; busca = ''; $('busca').value = ''; $('achou').hidden = true; document.body.classList.remove('buscando'); }
   let tb; $('busca').addEventListener('input', () => { clearTimeout(tb); tb = setTimeout(procura, 140); });
@@ -157,6 +171,14 @@ window.TR = (() => {
   /* ---------- extras: o código dos efeitos só é baixado quando o cliente toca ---------- */
   document.addEventListener('click', async e => { const b = e.target.closest('[data-extra]'); if (!b || b.disabled) return; const q = b.dataset.extra; b.disabled = true;
     try { const m = await import(q === 'leite' ? './extra-leite.js' : './extra-servir.js'); const d = $('tela-' + q); d.showModal(); if (m.abre() === false){ d.close(); avisa('Este efeito não abre neste aparelho.'); } } catch (x){ console.warn(x); $('tela-' + q).open && $('tela-' + q).close(); avisa('Não consegui abrir agora. Confira a internet.'); } b.disabled = false; });
+
+  /* ---------- entrada: a logo se escreve no toldo, a câmera chega na porta, as folhas abrem ---------- */
+  { const en = $('ent'); if (en){ const raiz = document.documentElement, cv = en.querySelector('canvas'), c = cv.getContext('2d', {willReadFrequently: true}); let fase = 0, tm = []; const depois = (f, t) => tm.push(setTimeout(f, t));
+    const h = +new Intl.DateTimeFormat('en-US', {timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23'}).format(new Date()); $('ent-oi').textContent = `${h < 5 || h >= 18 ? 'Boa noite' : h < 12 ? 'Bom dia' : 'Boa tarde'}. A casa é sua.`;
+    const fim = () => { if (fase === 3) return; fase = 3; tm.forEach(clearTimeout); raiz.classList.remove('na-porta'); en.classList.add('sai'); setTimeout(() => en.remove(), 700); };
+    const entra = () => { if (fase) return; fase = 1; en.classList.add('anda'); depois(() => en.classList.add('perto'), 520); depois(() => en.classList.add('abre'), 880); depois(fim, 2150); };
+    en.addEventListener('click', () => fase ? fim() : entra()); document.addEventListener('keydown', function k(e){ if (!en.isConnected) return document.removeEventListener('keydown', k); if (e.key === 'Escape') fim(); }); $('ent-abre').focus({preventScroll: true, focusVisible: false}); depois(entra, 4600);
+    const im = new Image(); im.onload = () => { const W = cv.width, H = cv.height; c.drawImage(im, 0, 0, W, H); const d = c.getImageData(0, 0, W, H).data, px = [], o = c.createImageData(W, H); c.clearRect(0, 0, W, H); for (let i = 0; i < W * H; i++) if (d[i * 4] > 6){ px.push(i); o.data[i * 4] = 248; o.data[i * 4 + 1] = 239; o.data[i * 4 + 2] = 225; } const t0 = performance.now(); const q = n => { if (!en.isConnected || fase === 3) return; const p = Math.min(1, Math.max(0, n - t0 - 250) / 1500), l = (p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2) * 260; for (const i of px){ const m = d[i * 4 + 1]; o.data[i * 4 + 3] = m <= l ? d[i * 4] : m <= l + 5 ? d[i * 4] * (l + 5 - m) / 5 : 0; } c.putImageData(o, 0, 0); if (p < 1) requestAnimationFrame(q); }; requestAnimationFrame(q); }; im.onerror = () => { cv.className = 'logo'; }; im.src = 'img/traco.png'; } }
 
   if ('serviceWorker' in navigator && /(^|\.)trindads\.com\.br$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
   queueMicrotask(() => { vdes(); PRE.cremoso.forEach((v, i) => G[i].value = [6, 5, 4][i]); responde(); conta(); });
