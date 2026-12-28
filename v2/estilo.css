@@ -243,3 +243,5 @@ h1,h2{font-weight:400;letter-spacing:-.035em}h3{font-weight:500}h2{font-size:cla
 .mobile-bar{border-radius:20px;box-shadow:0 0 0 1px rgb(201 154 69/.5),0 16px 34px -12px rgb(30 15 5/.45)}.mobile-bar>*{font-weight:500}.agora{border-radius:60px 14px 14px 14px;padding:24px 20px 18px 30px}.agora h3{font-weight:400;font-size:27px}.agora div{margin-left:-30px;padding-left:30px}
 .ano-novo .selo{display:grid!important;z-index:2}.selo i,.selo b{display:block}.faixa span,.faixa b{white-space:nowrap}
 .novidade .eyebrow::before{display:none}.brinde .fig{background:#0f3f2e!important}
+/* fileiras rolam só para o lado: o dedo e a roda do mouse descem a página mesmo em cima dos itens */
+.fila,.vit-track,.tabs,.agora div,.rg-grid,.sb-track{overflow-x:auto;overflow-y:hidden;touch-action:pan-x pan-y pinch-zoom;overscroll-behavior:contain auto}.fila{padding-bottom:4px}
