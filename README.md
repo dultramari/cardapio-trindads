@@ -4,9 +4,13 @@ Site do cardápio (`index.html`) em **trindads.com.br**, com o painel do dono em
 
 ## Arquivos
 - `index.html`: o cardápio. Funciona sozinho; o que o dono muda no painel chega pelo `cardapio-live.js`.
+- `estilo.css`, `app.js`, `dados.js` (itens e preços), `receitas.js`, `desenhos.js`, `extra-*.js`, `leite.js`, `copo3d.js`, `img/`, `fontes/`, `vendor/`: arquivos do `index.html` (versão 2.0, no ar desde 28/12/2026).
+- `sw.js`: cópia para internet ruim. Só cuida dos arquivos do cardápio, nunca do painel. Ao mudar a lista de arquivos, troque o número em `C`.
+- `site-antigo.html`: versão anterior do site, guardada. Usa `natal.css` e `fotos/`.
+- `v2/`: só leva o link antigo da prévia para a página inicial.
 - `cardapio-live.js`: liga o site ao Firebase (itens alterados, novidade do topo, nota do Google, Natal, cupom e mural de fotos) e envia a foto do cliente gerando o cupom único de 10%.
 - `painel.html`: painel do dono (cupons, cardápio, fotos dos clientes, destaque e avisos). Abra com `?demo` para ver com dados de exemplo.
-- `cardapio-base.json`: cópia dos itens do `index.html` (sem fotos), usada pelo painel. Se mudar os itens direto no `index.html`, gere este arquivo de novo.
+- `cardapio-base.json`: cópia dos itens do `dados.js` (sem fotos), usada pelo painel. Se mudar os itens direto no `dados.js`, gere este arquivo de novo.
 - `firebase-config.js`: mesmo projeto Firebase da Roda de Sabores (`roda-trindads`).
 - `firestore.rules`: regras completas (Roda + Cardápio). Cole inteiras no Firebase > Firestore > Regras.
 - `natal.css`: tema de Natal (ligado/desligado também pelo painel).
